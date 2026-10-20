@@ -1,0 +1,1489 @@
+{
+  "repository": "KimLiliiTamm/sat2puu",
+  "tag": "data-demo-2026-10-20",
+  "asset": "sat2puu-demo-data-2026-10-20.zip",
+  "sha256": "0443ff4955e6ee9a9fb53ee0fbb505b51e9c235999b45ecdf1abfa7534d51ca8",
+  "archive_bytes": 26568036,
+  "members": [
+    {
+      "path": "data/frontier_v3/datasets/alutaguse/sampled_stands.csv",
+      "bytes": 1340,
+      "sha256": "44dc1a00657277d631cda2527863d6eacf673c61466bbc47d6d70a12d839f0bb"
+    },
+    {
+      "path": "data/frontier_v3/datasets/center/sampled_stands.csv",
+      "bytes": 1845,
+      "sha256": "f0e25910175b95237a2bc1f349e1e0f87f3a49e4883bd853fa8cb99386b0cf4f"
+    },
+    {
+      "path": "data/frontier_v3/datasets/east/sampled_stands.csv",
+      "bytes": 1345,
+      "sha256": "6e7a0b98d7ec36934103776da954a69eb1e048ddb7b24cf206bb8a253449a2b4"
+    },
+    {
+      "path": "data/frontier_v3/datasets/jarva/sampled_stands.csv",
+      "bytes": 2831,
+      "sha256": "da1477cf09ac3e82f34d5bbc4cc847014886ef118f1e480c9417c7eef758c943"
+    },
+    {
+      "path": "data/frontier_v3/datasets/north/sampled_stands.csv",
+      "bytes": 1394,
+      "sha256": "764af0dc853c3c3787f68145dae0200f2b4c05ab4230598430772adb72ea79ce"
+    },
+    {
+      "path": "data/frontier_v3/datasets/parnu/sampled_stands.csv",
+      "bytes": 905,
+      "sha256": "e146efd15fd416b23e6159d19edb1d6fa643506c808b250f2253e5c8b856012b"
+    },
+    {
+      "path": "data/frontier_v3/datasets/polva/sampled_stands.csv",
+      "bytes": 1953,
+      "sha256": "59bab203f96f52095849e13469d2626a15e3de3a53923961cc3f5adbdfcf3679"
+    },
+    {
+      "path": "data/frontier_v3/datasets/rapla/sampled_stands.csv",
+      "bytes": 1666,
+      "sha256": "08bd6bcaac1bb8d616c3321939ef14b1e4ce293d4fa1da7f78d7df32aafb9ed0"
+    },
+    {
+      "path": "data/frontier_v3/datasets/south/sampled_stands.csv",
+      "bytes": 1161,
+      "sha256": "2f2c619b995dbffa4a781137435d5252d896a99c0bebdb750c781024899aa4f4"
+    },
+    {
+      "path": "data/frontier_v3/datasets/southeast/sampled_stands.csv",
+      "bytes": 1191,
+      "sha256": "8dcd5da85d1c3d3b3394db8708679bea90ff2d0d9ce667dc10ad60630a25a0af"
+    },
+    {
+      "path": "data/frontier_v3/datasets/viljandi/sampled_stands.csv",
+      "bytes": 2163,
+      "sha256": "92d8116b19bf579b72ecc984db320193998894b770f3d8b76e77143b791b0930"
+    },
+    {
+      "path": "data/frontier_v3/datasets/west/sampled_stands.csv",
+      "bytes": 1216,
+      "sha256": "5f8be40f388ea858ff7865f50018a3366ce3abc7710542ae06af3c1e6d1aad6e"
+    },
+    {
+      "path": "data/frontier_v3/datasets/westcentral/sampled_stands.csv",
+      "bytes": 1038,
+      "sha256": "ad47b28fc936fd3e37ce5da65a5fb7fc8e2ef40565a5f1e6ed68e5784ea872b6"
+    },
+    {
+      "path": "data/frontier_v3/inputs/alutaguse/metadata.json",
+      "bytes": 7314,
+      "sha256": "fa9831f6a9b8131a4858d10c2b3f32bca96f08b3f4cce0302fd4dd23ba41f1d7"
+    },
+    {
+      "path": "data/frontier_v3/inputs/alutaguse/scenes/116fc68b7185346dd656.npz",
+      "bytes": 6869,
+      "sha256": "4c201ed73e7c1f8d12f3cc4ae24e2a18d8290d989a2248fcb84cbba01e7f064a"
+    },
+    {
+      "path": "data/frontier_v3/inputs/alutaguse/scenes/1d9ede5530fba9d4ad1e.npz",
+      "bytes": 6441,
+      "sha256": "fc31e584e403170b67663df6da5efb0b14d03b650e48f859bf08b8b158509f78"
+    },
+    {
+      "path": "data/frontier_v3/inputs/alutaguse/scenes/60a2d2df309622b5b76d.npz",
+      "bytes": 6392,
+      "sha256": "79029af7b115102704f139fa3d08037f0cbcfaf44d4c59bf93cdc70bd5adc991"
+    },
+    {
+      "path": "data/frontier_v3/inputs/alutaguse/scenes/72ab814ffdb1c91bd86e.npz",
+      "bytes": 6391,
+      "sha256": "bf9c6ca596d7b53cd88784516a3e3454d986d97a9363af9c6f00efbf286a377d"
+    },
+    {
+      "path": "data/frontier_v3/inputs/alutaguse/scenes/8971e022c13a8f9e02ab.npz",
+      "bytes": 6617,
+      "sha256": "303705b0124130d6641013a61546adb32cba4656df5d066edf96f132be238a82"
+    },
+    {
+      "path": "data/frontier_v3/inputs/alutaguse/scenes/a8286f876eb2b9d68abe.npz",
+      "bytes": 6494,
+      "sha256": "da80786263329b5dca34e6155daafe2a74a03e68f1cc506cf4bb3cd6eab5ffeb"
+    },
+    {
+      "path": "data/frontier_v3/inputs/alutaguse/scenes/b1dc1c9331f3feffe85d.npz",
+      "bytes": 6360,
+      "sha256": "0797bfb349f920a1e1c4eb0dd7ae1065fba17c8dae4fef893c807f234c695562"
+    },
+    {
+      "path": "data/frontier_v3/inputs/alutaguse/scenes/b8f61191e211cbd11a02.npz",
+      "bytes": 6379,
+      "sha256": "cc7d2b217aebe2c7e20852a7bf4721a6364ea9d48016fd75ca79b7648e30f5bd"
+    },
+    {
+      "path": "data/frontier_v3/inputs/alutaguse/scenes/c190ff18ff9a46f1950d.npz",
+      "bytes": 6523,
+      "sha256": "820f9098b3ee81fc3764f07edf6cb2bad699c8b0ba2b3fa5521739d8d9e00fd5"
+    },
+    {
+      "path": "data/frontier_v3/inputs/center/metadata.json",
+      "bytes": 7340,
+      "sha256": "77d3f2d9b001eb1ac5c915774f4296d55e128532d05ef408e447ff1d12375e3a"
+    },
+    {
+      "path": "data/frontier_v3/inputs/center/scenes/798931230e6f8a9044b4.npz",
+      "bytes": 5147,
+      "sha256": "fd1c51ca3f1798ebc041b948a381a2910370a858cacc07b5075aaa4090606199"
+    },
+    {
+      "path": "data/frontier_v3/inputs/center/scenes/93b89472cc670952a259.npz",
+      "bytes": 4950,
+      "sha256": "d4a73694385d394bdcafbdbfd5948714f9e97983d198ae9aef88e870f9aa9ad5"
+    },
+    {
+      "path": "data/frontier_v3/inputs/center/scenes/c10938a2b468dd9d02c1.npz",
+      "bytes": 4989,
+      "sha256": "ba28a03225ea481984b96cb33c8d88d98dfe8ab7b966adf50726526473a64138"
+    },
+    {
+      "path": "data/frontier_v3/inputs/center/scenes/c273c3305cf7cc9ee707.npz",
+      "bytes": 4946,
+      "sha256": "31563a9f09407c7a4c47f83786dd5e464afbbc6c2df4809ff04c898b94b79abd"
+    },
+    {
+      "path": "data/frontier_v3/inputs/center/scenes/df85b36cd4b77fbfcb5e.npz",
+      "bytes": 4988,
+      "sha256": "b40a47e77df0e32fa9668c99707007cb32c4764622a9a45f18a5b1c7e07ac24f"
+    },
+    {
+      "path": "data/frontier_v3/inputs/center/scenes/e3ff28d225af41d6cb69.npz",
+      "bytes": 4877,
+      "sha256": "51cc465180174a08a97f8dc158f25a8183c773239806447da39a27a46dc3709c"
+    },
+    {
+      "path": "data/frontier_v3/inputs/center/scenes/e947f6efddb691d242e2.npz",
+      "bytes": 4941,
+      "sha256": "24b700ea0e99145b62982a99aad2f6f515c55899b5a3c3fd808896ed566450db"
+    },
+    {
+      "path": "data/frontier_v3/inputs/center/scenes/ee910289e10f4ff57711.npz",
+      "bytes": 4924,
+      "sha256": "6fdbcde293a309f587a9abe6911cb3724f88b996ec6df3693c3491a9719df0a3"
+    },
+    {
+      "path": "data/frontier_v3/inputs/center/scenes/ef0bc39c992288f0606a.npz",
+      "bytes": 5081,
+      "sha256": "2a393532204782edb99dba75cac92f55e41fa2fd681def155feccbd8f131f675"
+    },
+    {
+      "path": "data/frontier_v3/inputs/east/metadata.json",
+      "bytes": 7347,
+      "sha256": "f7f06ab32825c8d6721c743877d46320031e781775a0416e8417ae316c83b69e"
+    },
+    {
+      "path": "data/frontier_v3/inputs/east/scenes/4017413d131d764b93c3.npz",
+      "bytes": 4180,
+      "sha256": "5e519934900604427f4c778b92c97ae0007b82bc6e21f187cc1a36c0e63ec1c8"
+    },
+    {
+      "path": "data/frontier_v3/inputs/east/scenes/4f30d6bce70b12eb271e.npz",
+      "bytes": 4199,
+      "sha256": "aa3a1d7b5ceb8e6e874fdc87bdb47f5cb827c42ebeec80d9dcd02bbf18d7601b"
+    },
+    {
+      "path": "data/frontier_v3/inputs/east/scenes/618214c0a9359f054741.npz",
+      "bytes": 4299,
+      "sha256": "ffad955a9d00f495413aed88cadddc6b00bfe70ce2c5f56923166cbfefee3467"
+    },
+    {
+      "path": "data/frontier_v3/inputs/east/scenes/69e6e7f942dc1359e981.npz",
+      "bytes": 4236,
+      "sha256": "fe3f2d45fa290e2f20cfe3714607a53469453a61ecaea5f8662c8a13b0dabea6"
+    },
+    {
+      "path": "data/frontier_v3/inputs/east/scenes/7dd4f167b67ab7b17a76.npz",
+      "bytes": 4139,
+      "sha256": "82703603dedd8f81493c1d17a3b923a0690e1481481ab552ea124b00868131c6"
+    },
+    {
+      "path": "data/frontier_v3/inputs/east/scenes/897b31e61d667957789a.npz",
+      "bytes": 4226,
+      "sha256": "21acdbc4cf5c771ef6ca2177796f52cddf06a936332fc8b56b3c97dd61c73cee"
+    },
+    {
+      "path": "data/frontier_v3/inputs/east/scenes/970af7715f598321f7f7.npz",
+      "bytes": 4230,
+      "sha256": "594dee3891a67aeb936e04171dc4f805274d1e04f5aa92ec30ed18901c443193"
+    },
+    {
+      "path": "data/frontier_v3/inputs/east/scenes/b19401948d3e5d7a4d71.npz",
+      "bytes": 4359,
+      "sha256": "f4a374a258afad32b9550693cc619d4255eeacd4f6001cb4505019059b9a155c"
+    },
+    {
+      "path": "data/frontier_v3/inputs/east/scenes/ed8d9c751e2c4b043aee.npz",
+      "bytes": 4228,
+      "sha256": "81bf8d024a513bb6e612ef1b122d45508901dc08f7f40d7de6aa3ea3dfe37412"
+    },
+    {
+      "path": "data/frontier_v3/inputs/jarva/metadata.json",
+      "bytes": 7330,
+      "sha256": "d80796a781e494e8860f8ccc40a921d143a20ff97344f2f3617c83d09dfab46f"
+    },
+    {
+      "path": "data/frontier_v3/inputs/jarva/scenes/2418adb77b912781d64c.npz",
+      "bytes": 5827,
+      "sha256": "0eaf195eb0eb85c16bc833c5f6cb52806759a94ec625c4f2ff188995fabec371"
+    },
+    {
+      "path": "data/frontier_v3/inputs/jarva/scenes/47ba894e9eb270fc252d.npz",
+      "bytes": 5852,
+      "sha256": "210e75ab53df421f55b0642c35d6cf69c54cd72c4d2b63d9093a3609f7ed71fe"
+    },
+    {
+      "path": "data/frontier_v3/inputs/jarva/scenes/522cd7a1361165d3472d.npz",
+      "bytes": 6141,
+      "sha256": "609047271dc33f231904957b783f7786552a85dcf6b5ae8034fd38ce2be265ad"
+    },
+    {
+      "path": "data/frontier_v3/inputs/jarva/scenes/8426349d48141e62ea3e.npz",
+      "bytes": 6070,
+      "sha256": "1dcd4a6d9d66ae1aa608e5f67aecc4963fae7cb4d8b3b063b2fcc9070274e176"
+    },
+    {
+      "path": "data/frontier_v3/inputs/jarva/scenes/b48527f90aad76295ac3.npz",
+      "bytes": 5817,
+      "sha256": "2b56b472b56c3e36853d564a01e354d9116e16f82febe82bf77a5e1de36c0c9a"
+    },
+    {
+      "path": "data/frontier_v3/inputs/jarva/scenes/c190ff18ff9a46f1950d.npz",
+      "bytes": 6007,
+      "sha256": "7fc2c2f889924cd3285b9b430f2df1e979baf223f713da475a2e4b364c74cf87"
+    },
+    {
+      "path": "data/frontier_v3/inputs/jarva/scenes/c6694434d5e802912fb0.npz",
+      "bytes": 5737,
+      "sha256": "2d4d6180105cc7fa58d356bd9255e7327145548af234b5e2fb51fba6c0d71d30"
+    },
+    {
+      "path": "data/frontier_v3/inputs/jarva/scenes/c915016d0c414dad5c50.npz",
+      "bytes": 5999,
+      "sha256": "7b7eaee2d81cab87265a6d9a553f0f42475909c7bf08b637c415bffd24e42cd5"
+    },
+    {
+      "path": "data/frontier_v3/inputs/jarva/scenes/f4cb0a760f0a53d5f78b.npz",
+      "bytes": 6278,
+      "sha256": "4ccbc955f2f45e52699bee017e4ea205bb3db554d76fa6890a24593a38e9eeea"
+    },
+    {
+      "path": "data/frontier_v3/inputs/north/metadata.json",
+      "bytes": 7310,
+      "sha256": "24a2f4b58165b8445989e6437475a4204a75d71736ec1820a85acf0bf968f189"
+    },
+    {
+      "path": "data/frontier_v3/inputs/north/scenes/0decb93bb0b5fbf8b6db.npz",
+      "bytes": 4804,
+      "sha256": "e080336299d4b65296e26db803beec12f421392fea9f463607a88ffa599b69de"
+    },
+    {
+      "path": "data/frontier_v3/inputs/north/scenes/116fc68b7185346dd656.npz",
+      "bytes": 5036,
+      "sha256": "f0d2544c460ca9e154bea72c406b2fb50e754d7997226eeccaa6580a8a3ca2f0"
+    },
+    {
+      "path": "data/frontier_v3/inputs/north/scenes/1d9ede5530fba9d4ad1e.npz",
+      "bytes": 5025,
+      "sha256": "6404e47b59d3135253ca1d01879b67974e699e9da37c85acf2227c9c424ce78e"
+    },
+    {
+      "path": "data/frontier_v3/inputs/north/scenes/47653575757817186e77.npz",
+      "bytes": 5051,
+      "sha256": "a77789e517d568b8d38e7c8c4f46c88a66ab3411f0bad1a3a701a720411dbae4"
+    },
+    {
+      "path": "data/frontier_v3/inputs/north/scenes/60a2d2df309622b5b76d.npz",
+      "bytes": 5005,
+      "sha256": "c026637846103c2cbf1ae9e81207e174be44ae22d15c03378b342a7d9098f397"
+    },
+    {
+      "path": "data/frontier_v3/inputs/north/scenes/7b621e0892a795ddc2bb.npz",
+      "bytes": 4966,
+      "sha256": "ca5420bc9e2213f92861cfd6a66bb0feed9a2aac1306797ef37a6de2e117fd77"
+    },
+    {
+      "path": "data/frontier_v3/inputs/north/scenes/84d9a6e2573092570d7f.npz",
+      "bytes": 4990,
+      "sha256": "9954f5d332303f27ae0e0a7c7307de4fad4d65e125e88988cc1b7c12baaeeebc"
+    },
+    {
+      "path": "data/frontier_v3/inputs/north/scenes/bbde79b06ebd68978980.npz",
+      "bytes": 5020,
+      "sha256": "83112a3d89c5cd5df07c55c0e08a3344910a9c3c74906a70175ab6fc4b3176bf"
+    },
+    {
+      "path": "data/frontier_v3/inputs/north/scenes/c190ff18ff9a46f1950d.npz",
+      "bytes": 4860,
+      "sha256": "fa93c3a17512e02aa1701a1237b1484745ef51c6edbc2a44ab45f2b48b15533a"
+    },
+    {
+      "path": "data/frontier_v3/inputs/parnu/metadata.json",
+      "bytes": 6771,
+      "sha256": "266ce35229762f9094c681ded2f6b9d1a0e8d03d86ab9a1209ec963b1a6e6b53"
+    },
+    {
+      "path": "data/frontier_v3/inputs/parnu/scenes/049a29b78956605844e9.npz",
+      "bytes": 4858,
+      "sha256": "20b197b93a77fada57822e7049f099b2cf5904fb9eec82376552a3b9be00d8f9"
+    },
+    {
+      "path": "data/frontier_v3/inputs/parnu/scenes/30e7f4eb054a4c31661b.npz",
+      "bytes": 4480,
+      "sha256": "c149023de0d975e3d5d6153283c2046ed628eb6d746a1e7fd90f3e4b7965c597"
+    },
+    {
+      "path": "data/frontier_v3/inputs/parnu/scenes/504f9f7a376fac1ecc7f.npz",
+      "bytes": 4667,
+      "sha256": "1c7a8c68caf55adc1e566bc68e710d3696a508c97949cd4955ca58a6d40893ef"
+    },
+    {
+      "path": "data/frontier_v3/inputs/parnu/scenes/570b57e93320adbcb388.npz",
+      "bytes": 4397,
+      "sha256": "a14aa99fe92380b41f33705a7104886c92fb69049d2f8cca3157b9cb42d6e062"
+    },
+    {
+      "path": "data/frontier_v3/inputs/parnu/scenes/6d269ebdd75eefdc093c.npz",
+      "bytes": 4616,
+      "sha256": "6b34eda7ec22665b2bc278b5fb14f6325a4faff6588fb35699dc1a6942c259dc"
+    },
+    {
+      "path": "data/frontier_v3/inputs/parnu/scenes/9fb52bc0acb0862145f8.npz",
+      "bytes": 4611,
+      "sha256": "22a975e5cd732452641c1f8f96d5a187e291b17d491aabac84ea078e28f7cb02"
+    },
+    {
+      "path": "data/frontier_v3/inputs/parnu/scenes/cbb73da9fde3739c2c83.npz",
+      "bytes": 4603,
+      "sha256": "2702fb89ecc306a5827f670fe8522f379194e3c56567dcdc16e858a322da19ea"
+    },
+    {
+      "path": "data/frontier_v3/inputs/parnu/scenes/eb48f9e352335fdd1a63.npz",
+      "bytes": 4425,
+      "sha256": "2740c84cd85d3c7a6af65245c2345e1fa088d9daed36120ce3e3317e79137908"
+    },
+    {
+      "path": "data/frontier_v3/inputs/polva/metadata.json",
+      "bytes": 7339,
+      "sha256": "7facbf1d455827058974bb5a526bb05bacc2caf30e16df5b6a1536014d692703"
+    },
+    {
+      "path": "data/frontier_v3/inputs/polva/scenes/06c423a49573cbcbf35d.npz",
+      "bytes": 4167,
+      "sha256": "81ee712dd27ed857bcf5b8ff63270889f414663e065932dc753ecde204b5d4fd"
+    },
+    {
+      "path": "data/frontier_v3/inputs/polva/scenes/208b2a4c2585b022aaa7.npz",
+      "bytes": 4282,
+      "sha256": "51f8b3b2033d6d79c9017bc44439c2fec477751ee1fb0777159765f56ab07201"
+    },
+    {
+      "path": "data/frontier_v3/inputs/polva/scenes/24de90134f1e603dfeec.npz",
+      "bytes": 4217,
+      "sha256": "46c5a0ddff220b782f1f2ba5ca517d7da3ea65db1a4b5faa54f929219be81442"
+    },
+    {
+      "path": "data/frontier_v3/inputs/polva/scenes/2dc51ce1e3bb5ae90f77.npz",
+      "bytes": 4224,
+      "sha256": "580c4a0e505b712e1741b53a1e48a51534e76e50ecd8ebc04eb3cb1cfa2d98cd"
+    },
+    {
+      "path": "data/frontier_v3/inputs/polva/scenes/4236d8ec6580bcf6fcdb.npz",
+      "bytes": 4218,
+      "sha256": "07946d3d6ab23dc98fb80d608014e92f864ef6b6bfeb4a01314f5cf00110ee24"
+    },
+    {
+      "path": "data/frontier_v3/inputs/polva/scenes/5ee58ae846c24ed90e53.npz",
+      "bytes": 4217,
+      "sha256": "fcac82416a24b565fa899c690e9f225d816c2bb834bc997f44f6fe0b166e633d"
+    },
+    {
+      "path": "data/frontier_v3/inputs/polva/scenes/86d703a6b249bbdeedee.npz",
+      "bytes": 4257,
+      "sha256": "678e1e0c72a120ba41277810cb362c2d415f18d17420828610ff3a3f4c9501a5"
+    },
+    {
+      "path": "data/frontier_v3/inputs/polva/scenes/ac6027d1caee4f161b71.npz",
+      "bytes": 4294,
+      "sha256": "ae97da23ccbd5230ba3b000db3715cd29da620c7bf93dd04ecc390895e1596ba"
+    },
+    {
+      "path": "data/frontier_v3/inputs/polva/scenes/f982be5ff98966398274.npz",
+      "bytes": 4245,
+      "sha256": "d4655de73cbce960347e99cfc36f48432d265bed9e50c279d6b657285b1e8163"
+    },
+    {
+      "path": "data/frontier_v3/inputs/rapla/metadata.json",
+      "bytes": 7339,
+      "sha256": "483cc76dbf6b4108ed7b6ff98b5922dac25fed43748e648e92a9bdc19c2e95ad"
+    },
+    {
+      "path": "data/frontier_v3/inputs/rapla/scenes/06e65103dac8e1495a09.npz",
+      "bytes": 4285,
+      "sha256": "059b71cd9c7ca0b1e05965832e169b0e5d87ae25de76eaf5d9e9002996b223a0"
+    },
+    {
+      "path": "data/frontier_v3/inputs/rapla/scenes/2dd4449a56ccbe2596e1.npz",
+      "bytes": 4106,
+      "sha256": "b8f2164912004368aa1f10f31c26b7e7441b1a8e05a384f5cd880c2f7b0590f6"
+    },
+    {
+      "path": "data/frontier_v3/inputs/rapla/scenes/5412b6b86ab90ca92f7f.npz",
+      "bytes": 3984,
+      "sha256": "5a7a5a16b5b63def5070a2da046746807e63bd233414227e461311946c9d7fbb"
+    },
+    {
+      "path": "data/frontier_v3/inputs/rapla/scenes/607249fb92160bae4292.npz",
+      "bytes": 4086,
+      "sha256": "350da54f2f9b13f9c42f692b18fffbfea23e8e73cf0cdfc20cdfb769fbebaf83"
+    },
+    {
+      "path": "data/frontier_v3/inputs/rapla/scenes/78708f72d6a0450f51c1.npz",
+      "bytes": 4041,
+      "sha256": "f243f6c56902e7d22c92bd0e2e430b628890cca2bcd91218570e318e617c1e15"
+    },
+    {
+      "path": "data/frontier_v3/inputs/rapla/scenes/accf701c52a4ff245fc6.npz",
+      "bytes": 4172,
+      "sha256": "9faed1f88f5ccaac74acd3af935d82333885b4415f1628b6ea79173d95e40689"
+    },
+    {
+      "path": "data/frontier_v3/inputs/rapla/scenes/e00ff77a1d7e934f9b89.npz",
+      "bytes": 4192,
+      "sha256": "c81780c063f5f6b8efc9bf92b9880f6d0d72a60ea3047610abf03bcc2e6aab0c"
+    },
+    {
+      "path": "data/frontier_v3/inputs/rapla/scenes/ee42cd1b2db014ef2d83.npz",
+      "bytes": 4085,
+      "sha256": "d465bbb26cdfc0488ee2c8c5f6d6fe8abf5a21746e6bd22925c2b4525f541803"
+    },
+    {
+      "path": "data/frontier_v3/inputs/rapla/scenes/fe2651b6c8c4ff4564f7.npz",
+      "bytes": 4150,
+      "sha256": "147821bccea6ab75a5b901df2f555b0719f2431689a60e82a35845e744171905"
+    },
+    {
+      "path": "data/frontier_v3/inputs/south/metadata.json",
+      "bytes": 7321,
+      "sha256": "0038d464cbcf9eaa38dcf9aa7c788da3c6c88690144bbb99bccdceae859325ac"
+    },
+    {
+      "path": "data/frontier_v3/inputs/south/scenes/06c423a49573cbcbf35d.npz",
+      "bytes": 4436,
+      "sha256": "b54b056dfa44d0909fe75b785e094303f3b2bf9375442729701c474b6f219b17"
+    },
+    {
+      "path": "data/frontier_v3/inputs/south/scenes/208b2a4c2585b022aaa7.npz",
+      "bytes": 4445,
+      "sha256": "445c12d8cbbf160a5b62601539e764895beb0094fc0532321f8d5efc3dbe37a9"
+    },
+    {
+      "path": "data/frontier_v3/inputs/south/scenes/24de90134f1e603dfeec.npz",
+      "bytes": 4313,
+      "sha256": "c13a0bbd653aa0c7478d9e48efb2def1658a533806ff96d6178dcc9f865625fc"
+    },
+    {
+      "path": "data/frontier_v3/inputs/south/scenes/2dc51ce1e3bb5ae90f77.npz",
+      "bytes": 4405,
+      "sha256": "be8c5886dd717ae91c4392b9fe4776d86787dd03960b829883e180b23559d081"
+    },
+    {
+      "path": "data/frontier_v3/inputs/south/scenes/4236d8ec6580bcf6fcdb.npz",
+      "bytes": 4467,
+      "sha256": "2ecf93d43f83be15fcca087ef8e9417c3f0de7f77aa3f4154f556fdbfd2e151f"
+    },
+    {
+      "path": "data/frontier_v3/inputs/south/scenes/5ee58ae846c24ed90e53.npz",
+      "bytes": 4208,
+      "sha256": "a8a8b53b01e66f1c18d2e5a03f46484cd9890235a5c01ea58a92a9b06ab227dc"
+    },
+    {
+      "path": "data/frontier_v3/inputs/south/scenes/86d703a6b249bbdeedee.npz",
+      "bytes": 4260,
+      "sha256": "f5818950ce4fd685637a4f8b181ca855d6bf5121bb01bb178c36535edd8db19e"
+    },
+    {
+      "path": "data/frontier_v3/inputs/south/scenes/ac6027d1caee4f161b71.npz",
+      "bytes": 4295,
+      "sha256": "d7b7e2497cf68750143a2ddd6dc54978246a00fb910041d1a5af053f922a0cae"
+    },
+    {
+      "path": "data/frontier_v3/inputs/south/scenes/f982be5ff98966398274.npz",
+      "bytes": 4304,
+      "sha256": "66ffd77205e4cefcfb5446dee974242661153b1fcc0299d994c8826304865a6b"
+    },
+    {
+      "path": "data/frontier_v3/inputs/southeast/metadata.json",
+      "bytes": 6783,
+      "sha256": "2d099bac14e9cac31bea613739fb119ff628766fc62e45463b48956d19ef7ca8"
+    },
+    {
+      "path": "data/frontier_v3/inputs/southeast/scenes/1a5d2389ab776db5dc5d.npz",
+      "bytes": 3920,
+      "sha256": "608500d745697ede9033a3a083b5e8dd478fa60f68e3697affea19815b296938"
+    },
+    {
+      "path": "data/frontier_v3/inputs/southeast/scenes/1b38fa3c130c7a72facb.npz",
+      "bytes": 3935,
+      "sha256": "882d7c36b61e1bbf4525f8a35e1fa8aadf1a602dd3644eec38dfac7a2ea0db15"
+    },
+    {
+      "path": "data/frontier_v3/inputs/southeast/scenes/40f7480d7748bfb23f43.npz",
+      "bytes": 3993,
+      "sha256": "8ae00c15cfd6e9e8d410f13dce0d144c808d576b8e3493e6e5026137c8b66151"
+    },
+    {
+      "path": "data/frontier_v3/inputs/southeast/scenes/59fe1f26288875c1ab58.npz",
+      "bytes": 3915,
+      "sha256": "882aa02117e01436ebfb7e12d240b489847f0d451aaa31fa907b2e483739c01c"
+    },
+    {
+      "path": "data/frontier_v3/inputs/southeast/scenes/a7d0f6fa418be543eb40.npz",
+      "bytes": 3944,
+      "sha256": "fb7048cefe96c028900e44355524c4eb8fc1729efeb7fd74c48e9269f3bdee71"
+    },
+    {
+      "path": "data/frontier_v3/inputs/southeast/scenes/aaafa097def8fb258319.npz",
+      "bytes": 3912,
+      "sha256": "61f8ffc150eb2283cb6249ba1cd99e30017ffa06961138bff4ddd1ed3fbb7064"
+    },
+    {
+      "path": "data/frontier_v3/inputs/southeast/scenes/da8bc918597295b91535.npz",
+      "bytes": 3873,
+      "sha256": "213b745b33e26f502771d2593ff3896b7880fc92db3e6f9f6b53b979ea3f1f0e"
+    },
+    {
+      "path": "data/frontier_v3/inputs/southeast/scenes/ed66535eae2f548c8ed6.npz",
+      "bytes": 3921,
+      "sha256": "4ea6ad9a46071173c4285687fa2ee32f3b036a6789221b4afb5a7054197b8cb5"
+    },
+    {
+      "path": "data/frontier_v3/inputs/viljandi/metadata.json",
+      "bytes": 7333,
+      "sha256": "6b4dac243a0061fcdbe3543cf32b3ef374d829e6911edcc9dd2e8aa842b1d70d"
+    },
+    {
+      "path": "data/frontier_v3/inputs/viljandi/scenes/0e474f0de9b73baf99c3.npz",
+      "bytes": 4186,
+      "sha256": "e999b649a89959e6a6d16343b38ce50647f18b8b3b4a0645ed70d7cda08b8fe5"
+    },
+    {
+      "path": "data/frontier_v3/inputs/viljandi/scenes/12b22d49d0cf5feea918.npz",
+      "bytes": 4144,
+      "sha256": "b59a3f3a80726d08ef5d729dbfb41ceca86d7d57b4c6ba0b3f478c6c791afbfd"
+    },
+    {
+      "path": "data/frontier_v3/inputs/viljandi/scenes/484814998b6399e550ca.npz",
+      "bytes": 4092,
+      "sha256": "05852b6f096d9a11622f7526f8bcde8056dccdcb49246a1af8c09d32de03619d"
+    },
+    {
+      "path": "data/frontier_v3/inputs/viljandi/scenes/5ee58ae846c24ed90e53.npz",
+      "bytes": 4326,
+      "sha256": "d94bfb5571d25387b2eab47a54ed9dc2d50b7d4f084abd085c7623bbfb1f1c10"
+    },
+    {
+      "path": "data/frontier_v3/inputs/viljandi/scenes/71b78a3ec748bdd376bc.npz",
+      "bytes": 4017,
+      "sha256": "78602ef836ecee8ae8e4afa782dbd0399ba5114e49d308358133aeb1b77dff92"
+    },
+    {
+      "path": "data/frontier_v3/inputs/viljandi/scenes/973180297c44dfda8f0c.npz",
+      "bytes": 4129,
+      "sha256": "61ceb0b55205ad6863dd24fee39124e4bedbcee438312eb1be944fc3e96232af"
+    },
+    {
+      "path": "data/frontier_v3/inputs/viljandi/scenes/ae11a866cb89069c56aa.npz",
+      "bytes": 4150,
+      "sha256": "163b32a43f9eed089f62dc42d1b6aa19644d1d9442ae447a46d81b00f591cb83"
+    },
+    {
+      "path": "data/frontier_v3/inputs/viljandi/scenes/e83d526720f9d44d2676.npz",
+      "bytes": 3938,
+      "sha256": "7823bd84d1eb14ab1aaf13c97814412089fba43116815630ca18580a64c684da"
+    },
+    {
+      "path": "data/frontier_v3/inputs/viljandi/scenes/fbcf07611b426bfde33d.npz",
+      "bytes": 4045,
+      "sha256": "8bb564bd2e9a49403a3b01df5f63ecdbbabcf9f268b87b91c937dda1f819b959"
+    },
+    {
+      "path": "data/frontier_v3/inputs/west/metadata.json",
+      "bytes": 7338,
+      "sha256": "705cbdb6c8cdda7c01db0924a86654a4651437f1b67d811cf6e0a4aa7c4b0e02"
+    },
+    {
+      "path": "data/frontier_v3/inputs/west/scenes/06e65103dac8e1495a09.npz",
+      "bytes": 4851,
+      "sha256": "e1fc63dc4b3276db3dc894dde6c879695a4de41a22678fb4266231d163ebdccc"
+    },
+    {
+      "path": "data/frontier_v3/inputs/west/scenes/105eef6c17bb677317f2.npz",
+      "bytes": 4897,
+      "sha256": "f572258455a0774c37d2321e31f91739b661e39ffe4891d79409fd4d903e23d5"
+    },
+    {
+      "path": "data/frontier_v3/inputs/west/scenes/4e95f775af12b1e5297f.npz",
+      "bytes": 4956,
+      "sha256": "cfe52b3dc9b87a39babbcaf2d9db3abc44d1d2d9634f7865217f6fb1e3302b5c"
+    },
+    {
+      "path": "data/frontier_v3/inputs/west/scenes/52bbc08c305d564fdc8c.npz",
+      "bytes": 5095,
+      "sha256": "084ede3b9aa5d2a30ac2f47258199f3bb3328484aa13c4dad289da50b85daed9"
+    },
+    {
+      "path": "data/frontier_v3/inputs/west/scenes/accf701c52a4ff245fc6.npz",
+      "bytes": 5097,
+      "sha256": "49af1acb13f0f37222d628bf67b87c96dac97580283205b50acd71ba66e120aa"
+    },
+    {
+      "path": "data/frontier_v3/inputs/west/scenes/b7778670409f5a01b529.npz",
+      "bytes": 5031,
+      "sha256": "568d7fbe6def86508f62ad9bbb704acb78c4ea6e9155f6894cd5979970b1d90c"
+    },
+    {
+      "path": "data/frontier_v3/inputs/west/scenes/bd3720eeff3fe521851a.npz",
+      "bytes": 4917,
+      "sha256": "79fabbea23439713866128f72ede837b387df6679f88f7e1b1c90d5c149fd45a"
+    },
+    {
+      "path": "data/frontier_v3/inputs/west/scenes/ee42cd1b2db014ef2d83.npz",
+      "bytes": 5010,
+      "sha256": "5bccee1c480e1294b3f6eb3b7517a203dbcb470ef0d46fe546abde5bd1eb12f2"
+    },
+    {
+      "path": "data/frontier_v3/inputs/west/scenes/fe2651b6c8c4ff4564f7.npz",
+      "bytes": 5059,
+      "sha256": "0a3358860250afce820af684cc0388ed53d3df86ea39c4a162d248fe2840c120"
+    },
+    {
+      "path": "data/frontier_v3/inputs/westcentral/metadata.json",
+      "bytes": 7336,
+      "sha256": "512a644a4efa07f1c94fb91e23eafb010784eeac172b72ef5be2ce3b6f9fa027"
+    },
+    {
+      "path": "data/frontier_v3/inputs/westcentral/scenes/06e65103dac8e1495a09.npz",
+      "bytes": 7685,
+      "sha256": "56e113532513f287964050faabbc36a7305b254cb6e6ad952dfbf1bfe524e6d9"
+    },
+    {
+      "path": "data/frontier_v3/inputs/westcentral/scenes/2dd4449a56ccbe2596e1.npz",
+      "bytes": 7596,
+      "sha256": "956f4c95f2d62a66dc6d46ac813df8a947109ea569f5230c6ee86fdd6b931dd7"
+    },
+    {
+      "path": "data/frontier_v3/inputs/westcentral/scenes/5412b6b86ab90ca92f7f.npz",
+      "bytes": 7315,
+      "sha256": "5a721f2d4c813d326c36861b78773efabeb486f4142380b0417d839dc65b62fa"
+    },
+    {
+      "path": "data/frontier_v3/inputs/westcentral/scenes/607249fb92160bae4292.npz",
+      "bytes": 7604,
+      "sha256": "b4afa88fd45ca6f792d1d9fe0ad96781ff9a8372589b8ca86b6de0eb7f2aef5a"
+    },
+    {
+      "path": "data/frontier_v3/inputs/westcentral/scenes/78708f72d6a0450f51c1.npz",
+      "bytes": 7604,
+      "sha256": "55e5f6225b8f29d034dfc1c12b43ed04281fb7ce781d94f7384d4429ba6b772d"
+    },
+    {
+      "path": "data/frontier_v3/inputs/westcentral/scenes/accf701c52a4ff245fc6.npz",
+      "bytes": 7308,
+      "sha256": "14fe6eee672d59e8a72006f98ad6ed42a36a90c013cd8baba596e5a9689e72b2"
+    },
+    {
+      "path": "data/frontier_v3/inputs/westcentral/scenes/e00ff77a1d7e934f9b89.npz",
+      "bytes": 7245,
+      "sha256": "bc7b6a182e4a0e2bb84e7aecb05fc49aa361059cbb8491c44274065afd982046"
+    },
+    {
+      "path": "data/frontier_v3/inputs/westcentral/scenes/ee42cd1b2db014ef2d83.npz",
+      "bytes": 7582,
+      "sha256": "594f8c53ea08fe699fecd4b7ad582bb71bd399bb631ad5a5cfd672f20bfad0f8"
+    },
+    {
+      "path": "data/frontier_v3/inputs/westcentral/scenes/fe2651b6c8c4ff4564f7.npz",
+      "bytes": 7298,
+      "sha256": "6cff11c229dbfcc96cb5a32aa7bbd8a5d2cf7033f13bcee3f4ba908ef620e3e4"
+    },
+    {
+      "path": "data/frontier_v3/scenes/alutaguse/stac_candidates.json",
+      "bytes": 2872874,
+      "sha256": "10d276aa5a9ed2922204761e303921c4cf0477821eec185e8ad0bd20c8246656"
+    },
+    {
+      "path": "data/frontier_v3/scenes/center/stac_candidates.json",
+      "bytes": 3133722,
+      "sha256": "61c5ff756e887e0aa99e80efae81a24e1836e702ab48a8b447d0bef69a6b1628"
+    },
+    {
+      "path": "data/frontier_v3/scenes/east/stac_candidates.json",
+      "bytes": 2872874,
+      "sha256": "10d276aa5a9ed2922204761e303921c4cf0477821eec185e8ad0bd20c8246656"
+    },
+    {
+      "path": "data/frontier_v3/scenes/jarva/stac_candidates.json",
+      "bytes": 3778191,
+      "sha256": "a2d92aaba5b19496ce8596d93490734809692a8b58b9008ba9106a602d4899d0"
+    },
+    {
+      "path": "data/frontier_v3/scenes/north/stac_candidates.json",
+      "bytes": 5125517,
+      "sha256": "a2aa15661525b70baacd552516fa5ba85473c33dceba69bc31b8de4952eb1e2c"
+    },
+    {
+      "path": "data/frontier_v3/scenes/parnu/stac_candidates.json",
+      "bytes": 6682354,
+      "sha256": "20452afc380876ca8d1051b0d2c192f4cbbed663682a0c536bb75359f561f1a9"
+    },
+    {
+      "path": "data/frontier_v3/scenes/polva/stac_candidates.json",
+      "bytes": 2636686,
+      "sha256": "2d41ecbd6a1939fd9793bdffd2cf41293f67997bc158c153199cbd2b7daad0eb"
+    },
+    {
+      "path": "data/frontier_v3/scenes/rapla/stac_candidates.json",
+      "bytes": 3221860,
+      "sha256": "7ea1252bc67b5c0169f03d4f161f525d98097d0c40d53903efe774cb25997163"
+    },
+    {
+      "path": "data/frontier_v3/scenes/south/stac_candidates.json",
+      "bytes": 4594295,
+      "sha256": "156cb9e593720e6dc11848f3a97409b7690e62c6a29710d9f0475222ddb40ed6"
+    },
+    {
+      "path": "data/frontier_v3/scenes/southeast/stac_candidates.json",
+      "bytes": 5506130,
+      "sha256": "27bf80ba598a30df71409116155d30726854e4e7a82480bca1ecbd3f0c67b680"
+    },
+    {
+      "path": "data/frontier_v3/scenes/viljandi/stac_candidates.json",
+      "bytes": 8372432,
+      "sha256": "84089629343769430924dc47a3af1d6c420e08ac0947dc294b2a64fc6dbe56bf"
+    },
+    {
+      "path": "data/frontier_v3/scenes/west/stac_candidates.json",
+      "bytes": 5238783,
+      "sha256": "41d1a82b9bed8461e4ac97523f200c7f1fad7b8ca01872321d30ed0e170868ca"
+    },
+    {
+      "path": "data/frontier_v3/scenes/westcentral/stac_candidates.json",
+      "bytes": 3221860,
+      "sha256": "7ea1252bc67b5c0169f03d4f161f525d98097d0c40d53903efe774cb25997163"
+    },
+    {
+      "path": "data/frontier_v5/enlarged_store_01/dates.npy",
+      "bytes": 117056,
+      "sha256": "4176de56a7cf5f2fdbf605712d00a424034c9c9d33e6b195f2ab15575b2b4413"
+    },
+    {
+      "path": "data/frontier_v5/enlarged_store_01/feature_names.npy",
+      "bytes": 2216,
+      "sha256": "37d80dd2c28af74d550ee63ffc8dc2782e916c4a59d579829a042c77e72bcc4c"
+    },
+    {
+      "path": "data/frontier_v5/enlarged_store_01/manifest.json",
+      "bytes": 96723,
+      "sha256": "d78f405e4111c43c29fa2d8fbf9ce200e60ebdca8e71952d2c668437418843b7"
+    },
+    {
+      "path": "data/frontier_v5/enlarged_store_01/mask.npy",
+      "bytes": 1432496,
+      "sha256": "c4a3bd9a443ac8e8275e1e76841175ab73f5ccccb9a99c80efd7925b11c183b7"
+    },
+    {
+      "path": "data/frontier_v5/enlarged_store_01/parents.csv",
+      "bytes": 149507,
+      "sha256": "d2651cad370c70777a448d5219dd083b775433a703a7642a62ff8326a7d5c72c"
+    },
+    {
+      "path": "data/frontier_v5/enlarged_store_01/views.csv",
+      "bytes": 107203,
+      "sha256": "8c3ed607442192e6234054bbea7c10fa7620db2e59bf759bead6a8448afc2a3d"
+    },
+    {
+      "path": "data/frontier_v5/enlarged_store_01/x.npy",
+      "bytes": 103130624,
+      "sha256": "5c462990fb3cea5d35848c7589b6bd9b8c5854815455d19b0da9f55f6e238f30"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B02.npy",
+      "bytes": 560,
+      "sha256": "fa37e0a580c9647eadc344d6a3fb01731ee498abeebc01ca39880a0c87d2e875"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B02.npy.json",
+      "bytes": 2322,
+      "sha256": "365c7540aae9690070fcd979a03a8e278749b004339b0b36bb242e80d32325a4"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B03.npy",
+      "bytes": 560,
+      "sha256": "35f37b00c473646912b51da1615dd78f9448b9a7dfb33e30f7387841e93f28cb"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B03.npy.json",
+      "bytes": 2324,
+      "sha256": "d72ecb9d2c05fc42627d1b7e7bb50a6cea7a5347675d8b5ca6884a10897e9881"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B04.npy",
+      "bytes": 560,
+      "sha256": "31f8b29c6f9a5583b9ff373f48bf1fd8fde3faf6ad95d524e56239bb6d3d0c43"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B04.npy.json",
+      "bytes": 2321,
+      "sha256": "d5389ee6a632bcc20768b4ac196f1865adecead8cc44a733610b2b7ac464d7f3"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B05.npy",
+      "bytes": 236,
+      "sha256": "642608ee7e948147fd6570edce2e9f28f9a0bd90e67890e6b68485e52b582f3e"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B05.npy.json",
+      "bytes": 2322,
+      "sha256": "50d568691e809cc1f2bfdb685e3817f6a3932243dd3dd7c6c7e6ff24b8a93725"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B06.npy",
+      "bytes": 236,
+      "sha256": "d3c295d60acc527e18eec817e1908dc7c5f397d85bebe25cb62f9afcb747b6b2"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B06.npy.json",
+      "bytes": 2321,
+      "sha256": "1015bbf8fda7fb5bd97bc4ddf2a905195fab0d8bf29912c5111cbde02540f1ce"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B07.npy",
+      "bytes": 236,
+      "sha256": "e71f2d56fc5f59794a0144b814f06d0952c69eae2c748ce29cbb7172446bbfe4"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B07.npy.json",
+      "bytes": 2322,
+      "sha256": "1ce1a16a63e3c576a12d40bbf765a3cf12b3bb7266411d212beb152dcf442dd1"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B08.npy",
+      "bytes": 560,
+      "sha256": "a4375fd5e50229a5dbbf476628e9476265cb7ca4163b538d2c5d1e0cfb132fd0"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B08.npy.json",
+      "bytes": 2323,
+      "sha256": "6e474e0aab5360122f88f990e1b6c2bfe05fbbc02cbe4aecba7e79d2674a530c"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B11.npy",
+      "bytes": 236,
+      "sha256": "0caeddbf01f9c08ef2234522b2a19d606cd6a2765bbbb267257c098548ae08de"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B11.npy.json",
+      "bytes": 2325,
+      "sha256": "934094233d51d5b114b3e982e94f7be12a17f00c6d8172475fb05417526b45ab"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B12.npy",
+      "bytes": 236,
+      "sha256": "d68436444fbf87e5f7f5367140a660690f5ffc24e86a2e2e8b8c796d106677c4"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B12.npy.json",
+      "bytes": 2325,
+      "sha256": "09dc250d7007c84bfb1bfc323c4e11a54b7351ceaad897083ef0f40a1ba609d7"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B8A.npy",
+      "bytes": 236,
+      "sha256": "a57653f133648778cb3c6a4104d43cdb7a7acca45813abcbb33e89d6289889ba"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_B8A.npy.json",
+      "bytes": 2315,
+      "sha256": "115f29af8c5ae85cf8f31aa073ce81e197a8b9f31fa1c7f0e9172e73d345cc9c"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_SCL.npy",
+      "bytes": 182,
+      "sha256": "6a516f72a14be786202efcbcb16815b9a9db64ef56d6a9dca74aa5ac459f535a"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/06_SCL.npy.json",
+      "bytes": 2015,
+      "sha256": "31f245f0904a117fc510fabb367e1816a76f730ded387e2542cbf150e976bf45"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B02.npy",
+      "bytes": 560,
+      "sha256": "2c353ae0b36c79140c51689970849459e3949bcd579fddde631f76049e31ff5a"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B02.npy.json",
+      "bytes": 2325,
+      "sha256": "2920a037f4ef08e6e94c046c07500c805d4f2435d8e8e419768a0b61c345cc74"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B03.npy",
+      "bytes": 560,
+      "sha256": "72660f2ba17fef78d55f6df1a9f97b8caa81c7532ca6478eacaf7b8503e083f2"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B03.npy.json",
+      "bytes": 2327,
+      "sha256": "a5f00d6f7a862a573e7f7d5bb788aa961b5525579d2eab1bf2c37048015f8053"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B04.npy",
+      "bytes": 560,
+      "sha256": "0a0a513ca6e0eadad6c57a04643cde8cfcd58f7f052e5d1bdce843f29e3d6536"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B04.npy.json",
+      "bytes": 2324,
+      "sha256": "e1070bad1136a004ee133ae0e01c16a45b2ded1d6105ce63a8b8622bb6fbd3c6"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B05.npy",
+      "bytes": 236,
+      "sha256": "bb9992441827f0a14c2685c5bb5417087249e1eafcc3e618b1db42e0cbf2bb83"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B05.npy.json",
+      "bytes": 2324,
+      "sha256": "1099d363c9455b1ffa2938795ea6b826cbcb3a7f9d5fa6b998245961017a519e"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B06.npy",
+      "bytes": 236,
+      "sha256": "099f0fdb7ada8689a39391d21e01c7fab01508425b5a53413d25eae9657bb098"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B06.npy.json",
+      "bytes": 2323,
+      "sha256": "d2e422e0575b3e09ea72cfff71a599cc0706b6e23d04c74502ca08d314a1cf46"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B07.npy",
+      "bytes": 236,
+      "sha256": "bbe11a04b02448ac67f4ac9029a3b83ee00803aad976bdc9e8113fed6e3c0e3c"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B07.npy.json",
+      "bytes": 2324,
+      "sha256": "5aad169567337c615c1dd13a859aca78a853e06b5869bdf8dd61322686550d43"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B08.npy",
+      "bytes": 560,
+      "sha256": "5733d400eb0f36743ba307831e2b492118f5c98e8063734a3f291b888361b451"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B08.npy.json",
+      "bytes": 2326,
+      "sha256": "339f2dc16725d74a10418ccf7081c2e1fc2e6927947cdf0fa64e1df48cbc5ef8"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B11.npy",
+      "bytes": 236,
+      "sha256": "211d1b09141272031c9adc6631aa2f7ded1ccb5793ef075e702bb650b720e32e"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B11.npy.json",
+      "bytes": 2327,
+      "sha256": "e69dffa794be3fece16f29e3611c2f5d3baf101f9eb30fcc9e249085669f8be0"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B12.npy",
+      "bytes": 236,
+      "sha256": "915019c9d7c8f721c414fb12337a96e9c1579422ec94d0cf3ad7533af592e567"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B12.npy.json",
+      "bytes": 2327,
+      "sha256": "4285da33427460f92bc9e2df26dee83393ea6a398e1f0e487f7fb4666ef28422"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B8A.npy",
+      "bytes": 236,
+      "sha256": "6d3112434ac8686d002fb00e994330994781941c4ffc55be9e08c328df55c8ca"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_B8A.npy.json",
+      "bytes": 2317,
+      "sha256": "eb1dcf678484b654ab708d1f72da4f1adcafd3b59f4b2dbed6223c8eb127980c"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_SCL.npy",
+      "bytes": 182,
+      "sha256": "e5d65f5dae893e1f386aefc27bb51625ae98a2c3bab32d345631cbd3b5a475c7"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/11_SCL.npy.json",
+      "bytes": 2018,
+      "sha256": "4a50e34e6b44ceb8d1d22917e1ba197983fdbbbf18e8413871f96824706fca38"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/registry_elements.response.json",
+      "bytes": 951,
+      "sha256": "036e8603f9144dc43a3359b6c36f5376051f608e2bff59bf61ae77956b908d98"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/registry_elements.response.json.json",
+      "bytes": 715,
+      "sha256": "e4c74d4372bd1b2f6fbde487bada7fa4b090bf735b04fb82adf0bc932a5d05dd"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/registry_stand.response.json",
+      "bytes": 569,
+      "sha256": "c7a6fec7d04d4e61c83f752b85378008530ae9c691002fea486954410ef078ba"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/registry_stand.response.json.json",
+      "bytes": 682,
+      "sha256": "7293cf6c4dd4d1f9b4bd3b6088b812feecef4df076352ac511f63140e6330e86"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/stac_06.response.json",
+      "bytes": 300824,
+      "sha256": "b69f32a9e468c6ea5b31a78f2f2a7c5213cc21b1a18b18930d19fcc207bbf705"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/stac_06.response.json.json",
+      "bytes": 716,
+      "sha256": "524c4abe2a6d35b0493d92fcb345948a7aefd483a409122c0989bf28a35abf70"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/stac_11.response.json",
+      "bytes": 301596,
+      "sha256": "a724ceb83c39dd9240f7ff548c02cf9c66230d530410e7cfa45f52332c297db1"
+    },
+    {
+      "path": "data/learning_acquisition_2026-10-20/stac_11.response.json.json",
+      "bytes": 716,
+      "sha256": "6cfc12cab0a8518d0835cfad697ea61dbe331b678f7a4b0f4ee9e6b33049eec3"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/alutaguse_intermediate_11735523.json",
+      "bytes": 3689,
+      "sha256": "a6798be22570945a20d449da5902499f4e96e7515eaf6c557e9c40e7107f33e9"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/alutaguse_intermediate_11735523.npz",
+      "bytes": 8928,
+      "sha256": "84809944429993a1fb7e6087c1ec06229f169f39f6631c5c261a6f4bdfb26966"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/alutaguse_mixed_11240853.json",
+      "bytes": 2642,
+      "sha256": "e47d9798b43ee33566440a56e33d9e84342484808c51b8f07a4ddffadfa7ed64"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/alutaguse_mixed_11240853.npz",
+      "bytes": 8839,
+      "sha256": "92835d7701568b127626e9c3a14f02a094c2deaa85425e7e0c4138ee70b9bcaf"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/alutaguse_pure_11204899.json",
+      "bytes": 3242,
+      "sha256": "856fa2ea465bea5c82590d3241694707186d7d5fa3fb253819b40654cdbcbd2b"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/alutaguse_pure_11204899.npz",
+      "bytes": 7844,
+      "sha256": "a13c8532695b0e2a31b4e4a1c5f0feb22697d2beae5122fa3f2ed290d5a3e97f"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/center_intermediate_11638863.json",
+      "bytes": 4294,
+      "sha256": "abe4fbe18442fea643372716fe1ba347d81aa1b1b37ba25d96801861c2402e82"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/center_intermediate_11638863.npz",
+      "bytes": 13820,
+      "sha256": "865dcc9a871ea6c6ffc3a55086aabcf6880a9c79b4c4aa327fb289419d8d0e26"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/center_mixed_11600211.json",
+      "bytes": 2560,
+      "sha256": "d81f87deec79dd58c0e7c6110c912dd2cc2f5e500c06e70ffcebd00651529ed1"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/center_mixed_11600211.npz",
+      "bytes": 8743,
+      "sha256": "c04c6067e2bc8d7e6c3b8bf80d704ca7be268d4932ce9af9b559889888faa8f8"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/center_pure_2061196.json",
+      "bytes": 4455,
+      "sha256": "1c2c3e800548125af07f4f36d3e047b2759a06a427f8caad779acfdb2e2c37e6"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/center_pure_2061196.npz",
+      "bytes": 7875,
+      "sha256": "9d09dc18b4df6f14ed1947abb2c9334f2215ff4b2d19ead9a9a3170b31f58dba"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/east_intermediate_11450091.json",
+      "bytes": 2900,
+      "sha256": "685884290692b90402bce0a2672e44c32409877925320bb1d25cb781db758893"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/east_intermediate_11450091.npz",
+      "bytes": 8139,
+      "sha256": "6d87e8cde95c1dbb597f5cacff337bed4d966dc6c2caa73defdf3c65409094bb"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/east_mixed_11256655.json",
+      "bytes": 3152,
+      "sha256": "921a1cefda5e93620f0325ae3b71b6f89bc42d8f2aaf1f2f7d8752ddafbf2c05"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/east_mixed_11256655.npz",
+      "bytes": 9962,
+      "sha256": "5d6f3e06c85e783c2fa32c157f7d6630c7762997c26fcebbb709a4c78b58ca9c"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/east_pure_11771411.json",
+      "bytes": 3675,
+      "sha256": "eee521c67b3c071edb153b8ebf237269436f1d20abdde326823f42161c37db23"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/east_pure_11771411.npz",
+      "bytes": 7690,
+      "sha256": "e285f6cb12989dc0e71cab37dc5c89071bfe3740716251586379567c387046c5"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/jarva_intermediate_11386901.json",
+      "bytes": 3248,
+      "sha256": "b54ca9e6b84813a15d89e2ea09697ec0b031375fab33689101bbdf73ff6241e2"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/jarva_intermediate_11386901.npz",
+      "bytes": 10317,
+      "sha256": "14b45b07334bc8db47aacc2da609bd049ea03250b6595c920c79fa884e813062"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/jarva_mixed_2121156.json",
+      "bytes": 7046,
+      "sha256": "9927ec7b1a445965416f124f2deee1d07c187fde4cd62d15f4712f35f375fd71"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/jarva_mixed_2121156.npz",
+      "bytes": 7588,
+      "sha256": "27d832089d9da793c368e9a9606123a070e7322e031807ef25dbc6ff3384c404"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/jarva_pure_2125854.json",
+      "bytes": 4708,
+      "sha256": "99074e57e9b884b574b405b75b9d9d3d8377f6cf86465302ab7c776ce0ea87b5"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/jarva_pure_2125854.npz",
+      "bytes": 8736,
+      "sha256": "459fbe017e30742fc9824002f3dec9401869f6fc9759afb5f30433025ed3fe3e"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/north_intermediate_11331957.json",
+      "bytes": 3248,
+      "sha256": "b5a08bd60f35b95326285dcdd93db9aea9412b0805e886124b1bdbe7e5abd0e5"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/north_intermediate_11331957.npz",
+      "bytes": 14956,
+      "sha256": "bcae5279fcc81f1f33fbf51b6420c11e0f5a553ebaae169399ffd77161793185"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/north_mixed_11389535.json",
+      "bytes": 3676,
+      "sha256": "eec14da774626af38e201f855cc0bbaea75dcb022c28916bd48296431f7177fa"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/north_mixed_11389535.npz",
+      "bytes": 8739,
+      "sha256": "ba2c5aaed749818f419c8ac64e416260aaf5790cc5267c139007692a60617f46"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/north_pure_11153829.json",
+      "bytes": 2807,
+      "sha256": "1998c5bd71c3b5591911527f3f9870866d533d0f106537b52a0acc4a0d518780"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/north_pure_11153829.npz",
+      "bytes": 10113,
+      "sha256": "9d88bb931dfd05fbe9163ff7435ae0b28c21adfb567c67eddd68990984156d95"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/parnu_intermediate_11969172.json",
+      "bytes": 2728,
+      "sha256": "86b7370250d99d97d541f1c248e5df389d2249877e439d3ab4bcb28d9ae27e13"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/parnu_intermediate_11969172.npz",
+      "bytes": 8130,
+      "sha256": "dd7588bb5accb622df6659df02daa0b8eca67e01816fbbf28d960a86a0a8a970"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/parnu_mixed_11942306.json",
+      "bytes": 2721,
+      "sha256": "c503592a55487c23d20f42479f17417b0915dc99843ed256849aeba9eb9bb21f"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/parnu_mixed_11942306.npz",
+      "bytes": 9643,
+      "sha256": "76c291824c5a3d26b8ee582d74b6b917e283722af1259ee5794e104ee3e1361a"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/parnu_pure_2383272.json",
+      "bytes": 2731,
+      "sha256": "ffe338d55fdcb2586eafd46f354922cd37889182f2e2bf8c6203d37675a92085"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/parnu_pure_2383272.npz",
+      "bytes": 7155,
+      "sha256": "a7f45a69fe6e53f2e2edc2be1079f001d6766fad5887a71751c5c7e6250b269f"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/polva_intermediate_11728597.json",
+      "bytes": 4456,
+      "sha256": "b6ce7a61e0bbfc02e7a99ff88b8bdcc5a0cd99dbd96650c627c5b2ebf07023e8"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/polva_intermediate_11728597.npz",
+      "bytes": 8576,
+      "sha256": "00b14aec10dc97b2088633499f079cfad6eac942f785cf372c5f56d82ca8c3df"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/polva_mixed_11938494.json",
+      "bytes": 3414,
+      "sha256": "ce40799895ecacfdc56c1b02330e4e1fd5685bef919ceeac696bb78acfc831c0"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/polva_mixed_11938494.npz",
+      "bytes": 8825,
+      "sha256": "601c0873c7f1a70839fee49c598367dd592dfad67a8504413c8798a4e42b6368"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/polva_pure_2006268.json",
+      "bytes": 3848,
+      "sha256": "0ed9f063bb4d941b36cfe36d7f008a03ba116b25de667966baf67d838e34abf3"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/polva_pure_2006268.npz",
+      "bytes": 8370,
+      "sha256": "6f487990b8400c1941920348d8fbdf2b8d932bd800f12ce531c9390d8ee9f634"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/rapla_intermediate_11643961.json",
+      "bytes": 6333,
+      "sha256": "25551b351a558578bc389a20afe6371af40d9ed1871fbb6ff466dc7feeb32f7e"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/rapla_intermediate_11643961.npz",
+      "bytes": 13167,
+      "sha256": "f3d0ceca1b53485b7e72c06bee285083fa6f0f7c4f4fc23b6faf5e007abb4798"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/rapla_mixed_11595541.json",
+      "bytes": 2291,
+      "sha256": "93164c63294dc66f412eeb68cf83faa96c32b9a7de8ad252aab3d571cb15cb44"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/rapla_mixed_11595541.npz",
+      "bytes": 8168,
+      "sha256": "004b09fa915b2858669c7d110c58e28a7fd3c9141a2f163c04251c306fb6bcee"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/rapla_pure_1946630.json",
+      "bytes": 2465,
+      "sha256": "8e2ee1969752ae7a572b3025e23f77d9900f85d590c3f0e660bbcaf2079150b8"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/rapla_pure_1946630.npz",
+      "bytes": 5875,
+      "sha256": "58d93d93ec2db1d3152027b510a4c93c668847a74f9858c71e1df313d208c793"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/south_intermediate_1785200.json",
+      "bytes": 3430,
+      "sha256": "f2a356435bb6477f82a8484db7a2290ea4627c44aea05cb9fbfd6eae405277a2"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/south_intermediate_1785200.npz",
+      "bytes": 8518,
+      "sha256": "066d1159f735cc9f136efc065c8f2111f6b69c3febe4142e418389a1786d0383"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/south_mixed_2063236.json",
+      "bytes": 2728,
+      "sha256": "56c91b63aef5232c5fb8bc8523d985c276faf4dd03408830215d80ae5fbcb644"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/south_mixed_2063236.npz",
+      "bytes": 8990,
+      "sha256": "553c547026285b3a6606bff7fe04d9db91dde65794b7be2234a549de221657be"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/south_pure_2097268.json",
+      "bytes": 3072,
+      "sha256": "3223cf7bd96fc7fc4f58a07c8cbd66abe5e590390b8ab8336f7a80bebfadbd40"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/south_pure_2097268.npz",
+      "bytes": 7325,
+      "sha256": "b25eb1023fbd4aeda86c5cb15ca22f5e457468271f9a66e7bf757df42dc0bac4"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/southeast_intermediate_11896405.json",
+      "bytes": 3164,
+      "sha256": "5d445ba2322dd713075d2786d2ed58dcc1d746c9bd0c090c2e13814eea515e72"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/southeast_intermediate_11896405.npz",
+      "bytes": 7960,
+      "sha256": "ec05c44c69b79f17899f52954971e0d3fed222b93f807d4d84358a4ffaddc32e"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/southeast_mixed_11802123.json",
+      "bytes": 2559,
+      "sha256": "2de87532acdbd72bcc72c900600a7934b7ac75b93cbb230b02f1468cda9bb01a"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/southeast_mixed_11802123.npz",
+      "bytes": 8043,
+      "sha256": "1d3d7a8c3e653405310b51a7f43dedd94dc6e6b453cb3d1115e23337a7d9239c"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/southeast_pure_11994284.json",
+      "bytes": 3412,
+      "sha256": "3ec96c688f9e590e14ad4c381346f7e3e41381be6bf2d3bc0001534cbf270952"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/southeast_pure_11994284.npz",
+      "bytes": 8799,
+      "sha256": "2bdad8e3733bfc3ebca2d99b65184ebf4667a070e85ccbb91cfffdb74b892c1e"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/viljandi_intermediate_2293174.json",
+      "bytes": 6354,
+      "sha256": "5ae66fa06abd8e40bf110af16c1048985b828300bdbeb707141112952b431a6a"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/viljandi_intermediate_2293174.npz",
+      "bytes": 8052,
+      "sha256": "28183da244fc9d1527908ce4187c8b6d8e1650317c300f454c9fd16c7953be93"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/viljandi_mixed_1990034.json",
+      "bytes": 3066,
+      "sha256": "52a45ef029a701da0b870be44fdc23a7f8c3ab3aef422da1dc67a1cdfb970c8e"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/viljandi_mixed_1990034.npz",
+      "bytes": 8228,
+      "sha256": "d64ef0a8dc59126feaa70fa32cdd38c66ff38444c867751b95e7336710cf246f"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/viljandi_pure_11663983.json",
+      "bytes": 2984,
+      "sha256": "237bbb3fafa715cb413014e88218a9cef4e443942a6eef3b55a8843dc5deee76"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/viljandi_pure_11663983.npz",
+      "bytes": 7837,
+      "sha256": "3b8e03fb479ea53ebd6b4f5ad6de75f4d0205cbe93f3883b26358ddbb449f300"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/west_intermediate_11895080.json",
+      "bytes": 4098,
+      "sha256": "48b209f8fa0876f89776090869520f508e3f66dc5df47486294334bd80cd1b25"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/west_intermediate_11895080.npz",
+      "bytes": 8438,
+      "sha256": "02f7081a8c1090e518acc9adc5aad7a662f3eecacdc079208333bf2fecd11d4e"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/west_mixed_11988589.json",
+      "bytes": 2464,
+      "sha256": "e9ff598bedb9a76d13166508bad8fefb0818f01b2f3665df25df5f7fbe90255c"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/west_mixed_11988589.npz",
+      "bytes": 8230,
+      "sha256": "6dabbf5138f9ee791a5bf70d29b594295e8dbd5489bfafaaaef42ff723aa975f"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/west_pure_2052202.json",
+      "bytes": 2806,
+      "sha256": "da00428fbd88c9933cc9b9fe921b12e79dffbbd90c470960b8567e02ce2e476d"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/west_pure_2052202.npz",
+      "bytes": 6899,
+      "sha256": "3080ec9c524ab0ed21b2865007e8d36f0c052ae5bc197c27c991b1242fca9a58"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/westcentral_intermediate_11806881.json",
+      "bytes": 3248,
+      "sha256": "f75ba2c2656e64adf614f2ca6d148eca1d46e1985f4fc866ee47d47fa55fe40a"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/westcentral_intermediate_11806881.npz",
+      "bytes": 10085,
+      "sha256": "1ffb073d44f607116034392bbb5dba2b51553833d5316ef435bce6ad45b9b1ad"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/westcentral_mixed_2046894.json",
+      "bytes": 2644,
+      "sha256": "e2e7dffd6fb9c84485a8bec78ce9373b08c13cdd55668d2ac74d087361b4daa7"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/westcentral_mixed_2046894.npz",
+      "bytes": 10082,
+      "sha256": "90ff98399b1dee9f49cb8751f606267dc4eaff45b61d176306f5cdad3d36368b"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/westcentral_pure_2106470.json",
+      "bytes": 2717,
+      "sha256": "55b806f768ebadcd8bc042636461647d564bff253678a455480ca192b13d01e4"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/cache/westcentral_pure_2106470.npz",
+      "bytes": 12341,
+      "sha256": "95f7ae4719281742f569d3fe60c48022185b1932135d9c8854b68294c5313feb"
+    },
+    {
+      "path": "reports/frontier_v3/example_gallery/roster.json",
+      "bytes": 552276,
+      "sha256": "418b3e74ff12318c0b3e00b98ec11dc9219ce0d74baf15e36443efdd2e328b61"
+    },
+    {
+      "path": "reports/frontier_v3/sentinel1_temporal_metadata/native_center_01/native_window.npz",
+      "bytes": 8097,
+      "sha256": "88b927533879abcc6c27251320c844ae599d94b3b96522fd6628cd28750b673e"
+    },
+    {
+      "path": "reports/frontier_v3/sentinel1_temporal_metadata/native_center_01/receipt.json",
+      "bytes": 2943,
+      "sha256": "6716890865f3dd4cda8ab8cb216f8c637516ba0ad98b895da3d301e869e40721"
+    },
+    {
+      "path": "reports/polygon_membership_2026-10-12/counts/stands.csv",
+      "bytes": 6123710,
+      "sha256": "5d499b048c97914f708b78724ebdda90d6c826ea8945e355e85740c76501d8cc"
+    },
+    {
+      "path": "data/demo_data_manifest.json",
+      "bytes": 60044,
+      "sha256": "2036cdb3b661fe79ca6dba2fecb1be64bd0b9354c27f824718a4d3800814047e"
+    }
+  ]
+}
