@@ -48,6 +48,5 @@ sharing it. Keep useful small outputs; clear huge tables and transient debug out
 Do not commit data, credentials or trained models. Full historical research and its
 Git branch remain in the original local working tree, not this clean team history.
 
-Next work is a bounded denser-year data pilot and a matched NN comparison. Rocket can
-reuse prepared datasets from `/gpfs/helios/projects/sat2puu`; this repository does not
-claim that the demo has been uploaded there or that a Slurm training launcher is ready.
+The [national training decisions](docs/national_training.md) and [Rocket dataset guide](rocket/README.md)
+describe how to prepare and verify the national dataset on shared GPFS before training.

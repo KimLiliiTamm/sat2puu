@@ -24,7 +24,11 @@ model's historical full-20m-cell policy. Do not inherit calibration after changi
 Use a finite prospective plan before new acquisition/training campaigns. Start with a
 small useful pilot; expand only after a meaningful signal. Preserve failures, sources,
 commands and decisions. Do not reuse seen test geography as a fresh final test.
-The next proposed comparison separates denser annual inputs from a temporal-model change.
+For national work, follow the [dataset and training decisions](docs/national_training.md).
+Use the team's existing GPFS reference data to prepare and verify the full dataset
+before training. Preserve raw first-layer rows and use every valid coefficient.
+Retain eligible young stands and their stage in the dataset for the pending model
+decision. Mean48 is the initial width. Stage ensemble training in groups of 4–8.
 
 ## Local archive and operations
 

@@ -165,7 +165,7 @@ class OpticalCompositionModel(nn.Module):
 
 
 def targets_from_composition(composition, purity_threshold=.8):
-    """Actual shares -> tied dominant distribution and actual purity event.
+    """Convert shares into a tied dominant distribution and named-species purity.
 
     This direction is valid; a supplied dominant distribution must never be
     inverted into a composition target. A tie splits dominant label mass.
@@ -175,7 +175,9 @@ def targets_from_composition(composition, purity_threshold=.8):
         raise ValueError("invalid fixed purity threshold")
     maximum = composition.max(-1, keepdim=True).values
     ties = (composition == maximum).to(composition.dtype)
-    return ties / ties.sum(-1, keepdim=True), (maximum.squeeze(-1) >= purity_threshold).to(composition.dtype)
+    # OTHER can be the dominant group. The purity head describes the named six.
+    named_pure = composition[:, :-1].amax(dim=-1) >= purity_threshold
+    return ties / ties.sum(-1, keepdim=True), named_pure.to(composition.dtype)
 
 
 def _validate_simplex(target):
@@ -267,8 +269,11 @@ def smoke():
     dates[0] = float("nan")
     y = torch.rand(4, 7); y /= y.sum(1, keepdim=True)
     y[1] = torch.tensor([.5, .5, 0, 0, 0, 0, 0])
+    y[2] = torch.tensor([.1, 0, 0, 0, 0, 0, .9])
+    y[3] = torch.tensor([0, .8, 0, 0, 0, 0, .2])
     dominant, purity = targets_from_composition(y)
     assert torch.equal(dominant[1], y[1])
+    assert dominant[2, -1] == 1 and purity[2] == 0 and purity[3] == 1
     prior = np.full(7, 1 / 7, np.float32)
     reports = {}
     for arm in ARMS:
