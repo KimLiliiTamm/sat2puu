@@ -2,6 +2,18 @@
 
 17 November 2026. The first deliverable on Rocket is a versioned registry and optical dataset shared by every model. The working scale is 400–500k stands. Use the team's existing county tables, native cell plans and scene-quality files on GPFS as the starting point. Count the stands that actually pass source, geometry and optical checks when publishing a dataset version. The packaging instructions are in the [Rocket guide](../rocket/README.md).
 
+## Status on 24 November 2026
+
+| Topic | State |
+|---|---|
+| Stands and labels | 481,050 stands with cells are in `data/reference/` on Rocket. Labels sum all first-layer records. Development stage is not in the tables yet. |
+| Satellite data | All 599 chosen scenes are downloaded and their cell values extracted to `data/raw/cells/`. Format and checks are in the [Rocket guide](../rocket/README.md#raw-cell-files). |
+| Young stands | **Decided 24 November: stage N is left out of primary training.** The stands stay in the dataset with their stage. |
+| Dates per stand | Working default: every chosen scene is its own date and training uses all valid observations. One matched run compares this with one date per window. See [Dates per stand](#dates-per-stand). |
+| Model | Working default: mean48 first, width 96 as the challenger, 4–8 ensemble members before more. |
+| Outer split | Open. This document says random by physical stand group. The county tables carry a county `fold` and an `in_test_cells` flag for stands that intersect the 5 km cells of `data/reference/test_cells.csv`. Settle which one defines the roles before they are assigned. |
+| Not built yet | The roster and registry package, physical groups and roles, the per-stand optical release, the CUDA loader and the training job. |
+
 ## Who gets a composition label?
 
 Use stands with at least 0.25 ha and an inventory in 2022–2025. The proposed national default follows the existing Rocket tables: projected polygon area (`area_ha`) ≥0.25 and both calendar endpoints included (1 January 2022 through 31 December 2025). Preserve the separate registry-reported area (`pindala`) as well. The earlier 1,500-stand audit sampled by registry area and began on 2 January 2022.
@@ -16,11 +28,13 @@ The independent raw-record comparison matched the existing Rocket shares on all 
 
 ## Young stands
 
-Retain eligible young stands and their stage in the prepared dataset. **Including stage N in the primary model's training remains a recommendation pending the team's decision.** Retaining these rows during extraction lets the same release support either decision and a matched validation experiment.
+**Decided 24 November 2026: young stands (stage N) are left out of the primary model's training.** They stay in the prepared dataset with their stage, so the same release can report N separately and support a matched experiment later.
+
+The stage is not in the Rocket county tables, and the roster needs it before roles are assigned. The public `metsaregister:eraldis` layer has an `arengukl_kood` field. `scripts/00_labels.py` downloads that layer and does not keep the field.
 
 N is a young stand (*noorendik*), S is a regenerating area (*selguseta ala*) and A is open land (*lage ala*). The inventory rule for a first-layer composition share uses the fraction of trees by count in a young stand and generally uses the fraction of standing volume in later stages. Both can be valid inventory targets. They differ scientifically even if both are expressed in percent. Record the stage as metadata; using it as a predictor would require it to be available at inference. [Inventory instructions, §12(2)](https://www.riigiteataja.ee/akt/131052024011) · [Stage definitions](https://www.riigiteataja.ee/aktilisa/1130/7202/3033/KKM_16012009_m2_Lisa3.pdf)
 
-The Rocket county tables omit development stage. Matching their 481,050 stands with a cell to an archived register by ID, inventory date, county and reported area identified 80,556 young stands (16.75%), 398,669 later-stage stands and 112 open areas. The remaining 1,713 had unresolved stage. Excluding known young stands alone leaves 400,494 including the open and unresolved cases. Restricting to confirmed later stages leaves 398,669. These are counts before the raw-target and optical quality checks. Preserve ambiguous stage as such and carry the source of the link with the dataset.
+The Rocket county tables omit development stage. Matching their 481,050 stands with a cell to an archived register by ID, inventory date, county and reported area identified 80,556 young stands (16.75%), 398,669 later-stage stands and 112 open areas. The remaining 1,713 had unresolved stage. Excluding known young stands alone leaves 400,494 including the open and unresolved cases. Restricting to confirmed later stages leaves 398,669. These are counts before the raw-target and optical quality checks. Preserve ambiguous stage as such and carry the source of the link with the dataset. Whether the 112 open areas and the 1,713 unresolved stands enter training is not decided. The proposed default is to train on confirmed later stages only.
 
 | Historical held cohort | Young N | Later L/K/V/Y | What the metric measures |
 |---|---:|---:|---|
@@ -31,7 +45,21 @@ The Rocket county tables omit development stage. Matching their 481,050 stands w
 
 The first two rows include another 22 held stands with unmatched stage in the overall results. The latter two include 59 S stands and four A stands. On S alone the correct counts were 27/59 for the NN and 36/59 for EXP038. These historical pure cohorts use EXP038's own eligibility rules. The region, stage, target mixtures and sample sizes affect comparisons.
 
-For a registry-composition product, report overall error and separate N and later-stage errors. For a product evaluating standing-volume shares specifically, make the later-stage result primary. To test whether including N changes predictions for older stands, train two otherwise matched models on the same later-stage training data, adding the N training rows to one fit, and evaluate both on the same reserved validation groups. Deleting N from an existing score only changes the denominator.
+With N left out of training, the later-stage result is primary and an N result is a separate number from outside the training domain. For a registry-composition product, report overall error and separate N and later-stage errors. For a product evaluating standing-volume shares specifically, make the later-stage result primary. To test whether including N changes predictions for older stands, train two otherwise matched models on the same later-stage training data, adding the N training rows to one fit, and evaluate both on the same reserved validation groups. Deleting N from an existing score only changes the denominator.
+
+## Dates per stand
+
+The 2025 calendar has 24 ten-day windows from 15 March to 9 November. For each tile and window `scripts/01_scenes.py` chose a rank 1 scene (the most stands with at least half of their cells clear by SCL) and a rank 2 scene (the most additional clear stands). The raw cell files hold both scenes for every cell, so the policy is chosen when the release is packed or loaded.
+
+| Policy | Median per stand | Stands with fewer than 12 |
+|---|---:|---:|
+| Rank 1 only | 16 dates | 14,186 (2.95%) |
+| One date per window, rank 2 where rank 1 is not usable | 18 windows | 819 (0.17%) |
+| All usable dates of both ranks | 27 dates | 32 (0.01%) |
+
+These numbers come from the SCL planning tables over all 481,050 stands, counting a date when at least half of the stand's cells are clear. Autumn is the thinnest season: of the seven windows from 1 September the median stand has four. The earlier models saw at most 17 dates.
+
+Working default: the optical release keeps every chosen scene as its own date with per-cell masks, and training uses all valid observations. Rank 2 scenes are the cloudier ones, so compare this once against one date per window on the same groups and seed before training the ensemble.
 
 ## First national training decisions
 

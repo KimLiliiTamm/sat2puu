@@ -34,6 +34,9 @@ Its Ridge/RF fits are teaching baselines, not a replacement for the existing NN.
 - `notebooks/`: editable walkthroughs; helpers separate plotting and cache plumbing.
 - `sat2puu/model.py`: actual existing mean48/temporal architecture definitions; no trained weights.
 - `tools/setup_demo_data.py`: download, verify and install the versioned demo data.
+- `scripts/`: the Rocket data pipeline. `00_labels.py` builds stand labels from the forest register, `01_scenes.py` chooses scenes and cells, `02_download.py` downloads the scenes and extracts cell values.
+- `rocket/`: [dataset guide](rocket/README.md), package tool and data checks.
+- `metsaregister_check/`: [checks of the forest register WFS](metsaregister_check/README.md).
 - `docs/`: [data](docs/data.md), [model](docs/model.md), [research findings](docs/research.md).
 
 The **26.6 MB data ZIP is a Release asset**, outside Git history. It contains 1,400 known
@@ -50,3 +53,5 @@ Git branch remain in the original local working tree, not this clean team histor
 
 The [national training decisions](docs/national_training.md) and [Rocket dataset guide](rocket/README.md)
 describe how to prepare and verify the national dataset on shared GPFS before training.
+On 24 November 2026 the raw cell values of all chosen 2025 scenes are on Rocket. The
+roster, the packed training release and the training job come next.

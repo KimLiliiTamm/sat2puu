@@ -42,7 +42,6 @@ __pycache__/
 
 # Retained historical research in the original local working tree
 /research/
-/scripts/
 /tests/
 /configs/
 /app/

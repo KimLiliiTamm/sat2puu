@@ -1,10 +1,53 @@
 # Preparing the national dataset on Rocket
 
-The first deliverable is a versioned dataset that independent model runs can read from shared storage. The CPU-only [package tool](dataset.py) seals a private roster and its artifacts, then rechecks the package at its destination. It can be run on a workstation with the same Python standard library. National signal extraction, tensor decoding, CUDA training and restart are subsequent steps.
+The first deliverable is a versioned dataset that independent model runs can read from shared storage. The CPU-only [package tool](dataset.py) seals a private roster and its artifacts, then rechecks the package at its destination. It can be run on a workstation with the same Python standard library. The raw cell values of all chosen scenes are already on Rocket. Packing them into per-stand tensors, CUDA training and restart are the next steps.
 
 ## Start with the project data
 
-The team's Rocket project is `/gpfs/helios/projects/sat2puu`. Its `data/reference/` already holds county stand polygons and tables, tile cell tables, cell counts, scene-quality tables, `chosen.parquet` and `availability_summary.csv`. Raw SCL assets are in `data/raw/scl/`. Reuse the existing snapshot and polygon-to-cell work. Record the actual source filenames, versions, hashes, CRS and filter settings in the private release provenance. An available SCL window still needs an accepted finite spectral observation before it qualifies as optical support.
+The team's Rocket project is `/gpfs/helios/projects/sat2puu`. On 24 November 2026 it holds:
+
+| Path | Content | Written by |
+|---|---|---|
+| `data/reference/` | County stand tables with seven shares (`stands_<county>.gpkg`), cell tables (`cells_<tile>.parquet`), cell counts, candidate and chosen scenes, per-stand scene quality and the availability summaries | `scripts/00_labels.py`, `scripts/01_scenes.py` |
+| `data/raw/scl/` | SCL rasters of all 1,697 candidate scenes | `scripts/01_scenes.py` |
+| `data/raw/cells/<tile>/<scene>.npz` | Raw cell values of all 599 chosen scenes, 23.8 GB | `scripts/02_download.py` |
+| `data/raw/tiles/` | Source band files of the 323 rank 1 scenes, 328 GB. Rank 2 files were deleted after extraction. | `scripts/02_download.py` |
+| `data/processed/`, `data/splits/` | Empty. No roster, roles or packed release exist yet. | |
+
+Reuse the existing snapshot and polygon-to-cell work. Record the actual source filenames, versions, hashes, CRS and filter settings in the private release provenance. An available SCL window still needs an accepted finite spectral observation before it qualifies as optical support.
+
+### Raw cell files
+
+One file per chosen scene, written in the row order of `cells_<tile>.parquet`:
+
+- `b10`: `uint16 [n_cells, 4, 4]`. Bands blue, green, red, nir (B02, B03, B04, B08), then the four 10 m sub-pixels of the cell in the order NW, NE, SW, SE.
+- `b20`: `uint16 [n_cells, 6]`. rededge1, rededge2, rededge3, nir08, swir16, swir22 (B05, B06, B07, B8A, B11, B12).
+- `scl`: `uint8 [n_cells]`.
+- `scene_id`, `tile`, `datetime`, `window`, `rank`, `n_cells`, and the scale, offset and nodata value of every band.
+
+Values are raw digital numbers. Reflectance is `DN * 0.0001 - 0.1` and nodata is 0 in all 599 files.
+
+The files hold no cell or stand IDs. Row `i` belongs to row `i` of `cells_<tile>.parquet` (`stand_id, cell_idx, row, col, x, y, full_inside`). **Do not regenerate the cell tables in place**, and record their SHA-256 in the release provenance. A stand's cells are contiguous and capped at 128. The tables are not sorted by `stand_id`.
+
+The 18 model channels (`FEATURE_NAMES` in `sat2puu/model.py`) follow from one file:
+
+1. Convert DN to reflectance. Keep negative values.
+2. A cell and date is valid when SCL is 4 or 5 and none of its 22 values is nodata.
+3. Ten band values in the order B02, B03, B04, B08, B05, B06, B07, B8A, B11, B12. A 10 m band is the mean of its four sub-pixels.
+4. Four standard deviations of the 10 m bands over the four sub-pixels (divide by 4, not 3).
+5. Four finite fractions of the 10 m bands. Under rule 2 they equal 1 for every valid cell and date.
+6. The date is the day of year of `datetime`.
+
+### Checks on 24 November
+
+- All 599 files have the same keys, band order, scale, offset and nodata. Scene and tile match the path, a tile's files agree on `n_cells`, every date lies in its window and no window repeats a rank. `python3 rocket/check_cells.py /gpfs/helios/projects/sat2puu/data/raw/cells` repeats this on Rocket.
+- 24 cells of one scene (`S2A_T35VLG_20250408T095121_L2A`) were read again from the source band files with `gdallocationinfo`. All ten bands and all sub-pixels matched exactly, which also confirms the positional link to the cell table for that scene.
+- In a sample of two scenes per tile, 67% of the cell readings have SCL 4 or 5 and 0.003% of those have a nodata value, so rule 2 costs almost nothing.
+- Not checked: the values of other scenes, any rank 2 scene against its source (those files are gone), and the national number of valid observations per stand from the real band values. The coverage numbers in the [training decisions](../docs/national_training.md#dates-per-stand) come from the SCL planning tables. On tile 34VEL the real band values gave the same median.
+
+### Running on Rocket
+
+The jobs so far ran under Slurm account `lt` on partition `main`. A GPU request needs a subtype, for example `--gres=gpu:tesla:1`; `sinfo -o "%P %G"` lists them. The system `python3` has numpy but no pyarrow or rasterio, so anything that reads Parquet or rasters needs the project environment (`uv run --no-sync`, as in `scripts/`).
 
 The [national training decisions](../docs/national_training.md) record the measured roster counts, label cross-checks and pending young-stand training choice. To reconstruct a label from a complete group of raw WFS elements, use `first_layer_percentages(stand_id, features, known_species=codebook)` from [registry_targets.py](../sat2puu/registry_targets.py). The result is a dictionary in percent. In the roster store `[percent[s] / 100 for s in species_order]`. An absent layer or a quarantined group has null shares.
 
@@ -17,8 +60,8 @@ python3 rocket/check_reference.py /gpfs/helios/projects/sat2puu/data/reference
 1. Build the roster for the 2025 imagery cohort from inventory dates **2022-01-01 to 2025-12-31 inclusive** and **projected polygon area ≥0.25 ha**. Retain registry area, inventory and registration dates, county, growth stage and imagery year. Count missing geometry, conflicting parents and other exclusions in a separate ledger, including rows that cannot enter the roster. Keep join keys, raw sources and the ledger on project storage.
 2. Construct physical groups before splitting. Link every history of a stand, equal physical polygons under different IDs, and documented aliases or version/lineage relationships. Use a canonical projected geometry representation, check geometric equality, and resolve disputed remappings. Use connected components of these links as group IDs. Preserve grouping version, link evidence and geometry keys. A hash of the stand ID alone misses physical duplicates. Assign whole groups randomly to roles, keeping previously used groups out of fresh outer calibration/test. Freeze split membership before model selection. During source preparation `unassigned` is a valid role.
 3. Derive labels from **all** valid first-layer records. Keep source row IDs, raw species codes, layers, coefficients, raw sum and snapshot. Distinct elements can repeat a species. Aggregate their coefficients to MA, KS, KU, LV, LM, HB and OTHER in this order. Use raw totals of 100 for complete percentage records. Quarantine contradictions or incomplete sums. For genuinely single-species cases, retain the explicit, authoritative evidence of a 100% composition before encoding one-hot. A leading-species code alone gives no percentage. An unavailable label has null shares. OTHER covers other trees. The auxiliary named-pure label uses ≥80% in one of the six named groups.
-4. Retain growth stage independently of label availability. Report N separately while its inclusion in primary training is decided. Preserve S/A and missing or unsupported cases for coverage accounting. Maintain the documented stage/domain decision separately from the coefficient rules. Track disturbance, inventory-to-image lag and coverage by county, stage and size.
-5. Produce the registry package first. For a separate optical version, use actual scene dates and a maximum of 128 physical 20 m cell centers inside or on each polygon. Keep all eligible cells up to the cap and a spatially spread selection above it. Preserve cell and acquisition identifiers, the 18-channel recipe, QA/masks and reasons for absent support. Record and version the date-selection/calendar policy. Store observations in bounded shards for streaming. Keep the old cap49 results reproducible under their existing contract.
+4. Retain growth stage independently of label availability. Young stands (N) are left out of primary training (decided 24 November 2026) and reported separately. Preserve S/A and missing or unsupported cases for coverage accounting. Maintain the documented stage/domain decision separately from the coefficient rules. Track disturbance, inventory-to-image lag and coverage by county, stage and size.
+5. Produce the registry package first. Then pack `data/raw/cells/` into a separate optical version with actual scene dates. The cell tables already hold at most 128 physical 20 m cell centers inside or on each polygon: all eligible cells up to the cap and a spatially spread selection above it. Preserve cell and acquisition identifiers, the 18-channel recipe, QA/masks and reasons for absent support. Record and version the date-selection/calendar policy. Store observations in bounded shards for streaming. Keep the old cap49 results reproducible under their existing contract.
 
 ## Package format v1
 

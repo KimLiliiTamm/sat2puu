@@ -35,12 +35,10 @@ figures matched. Cache reuse was verified with HTTP/remote raster opening forbid
 26 remote HEAD checks passed. Refresh and fallback implementations were inspected,
 but their unexercised branches are not claimed as tested.
 
-## Next finite study
+## Next
 
-1. Specify a dated cohort and a denser preceding-year Sentinel-2 series.
-2. Begin one development region/seed; separate input density from architecture.
-3. Extend only a useful candidate, reserving fresh geographic/year evidence.
-4. Freeze model/policies, then calibrate and evaluate before updating the coordinate app.
+The national dataset and training plan is in [national_training.md](national_training.md).
+Freeze the model and policies, then calibrate and evaluate before updating the coordinate app.
 
 Current outputs are stand estimates. Fine-resolution species maps, exact mixtures,
 present-day field truth and per-subgroup confidence guarantees are not established

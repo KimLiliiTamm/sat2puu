@@ -29,12 +29,25 @@ error, with additional main-species and purity objectives. A 60/40 composition i
 60% confidence. Purity means a first-layer share ≥80% for one of six named species,
 excluding OTHER. Registry coefficients are not verified crown-area or pixel truth.
 
-## Next comparison
+## National training
 
-A small temporal encoder is an unproven candidate. Compare sparse/denser observations
-and mean48/temporal modeling separately on matched geography. Keep new calibration
-and final evidence apart. Dataset expansion toward ~100k suitable stands is a planning
-target, not a demonstrated optimum.
+mean48 is the model for the national run. The bounded studies of per-cell attention,
+masked pretraining, a wider mean66, denser annual inputs and a whole-series MLP are
+finished and none replaced it. Start with one mean48 component (12,207 active
+parameters) and compare width 96 (42,831) on the same groups, seed and inputs before
+training the ensemble. The [national training decisions](national_training.md) hold
+the plan and its open points.
+
+What changes with the national data:
+
+- Up to 128 cells per stand instead of 49. The model pools any number of cells, so
+  the hidden width does not depend on the cap. One support summary is still scaled by
+  `log(50)` from the 49-cell contract and exceeds 1 above 49 cells. Decide whether to
+  keep it before the first national fit.
+- More dates per stand: a median of 27 usable dates when both scenes of a window
+  count, against at most 17 before. The model averages over any number of dates.
+- New inputs need a new train-only scaler and new calibration. The preserved
+  26-member product and its calibration stay as they are.
 
 The historical training/scaling drivers and exact experiment records remain in the
 local archive. They hard-code MPS in places; the published architecture source is not

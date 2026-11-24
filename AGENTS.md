@@ -27,22 +27,21 @@ commands and decisions. Do not reuse seen test geography as a fresh final test.
 For national work, follow the [dataset and training decisions](docs/national_training.md).
 Use the team's existing GPFS reference data to prepare and verify the full dataset
 before training. Preserve raw first-layer rows and use every valid coefficient.
-Retain eligible young stands and their stage in the dataset for the pending model
-decision. Mean48 is the initial width. Stage ensemble training in groups of 4–8.
+Young stands (stage N) stay in the dataset with their stage and are left out of primary
+training (decided 24 November 2026). Mean48 is the initial width. Stage ensemble
+training in groups of 4–8. The raw cell values of all chosen scenes are on Rocket; the
+[Rocket guide](rocket/README.md) gives their format, the checks done and what is missing.
 
-## Local archive and operations
+## Archive and operations
 
-The original local research branch is codex/sentinel2-frontier-v4. Its datasets,
-models, reports, protocols and detailed diaries remain local at their original paths,
-ignored by the clean team branch. Do not move/delete or reinterpret frozen artifacts.
-Main environment files keep their existing versions. Update local RESEARCH_STATE.md
-and diaries when working in that original checkout; keep docs/research.md concise.
+The original research history (datasets, models, reports, protocols and diaries) stays
+in Osvald's local checkout, ignored by this clean team branch. Do not move, delete or
+reinterpret frozen artifacts. Keep docs/research.md concise.
 
-Use GPT-6.1 Sol high/xhigh for substantial independent subagent work; do not substitute
-GPT-6 Sol. Keep the turn open during authorized work or compute waits. Check training
-once near ten epochs, then near completion; avoid repeated unchanged progress polling.
+Check training once near ten epochs, then near completion; avoid repeated unchanged
+progress polling.
 
-Publication, external messages, spending and destructive actions need applicable user
-authorization. This cleanup authorized this repository and its demo-data Release only.
-No HPC jobs or extra credit were requested. Keep project storage within 100 GB unless
-a later scope explicitly changes the budget. Preserve local credentials and partner files.
+Publication, external messages, spending and destructive actions need the user's
+authorization. Rocket is shared and billed: submit jobs and write to GPFS only for agreed
+work, and keep the project directory within the requested 1 TB. Data, model weights,
+partner files and credentials stay out of Git.

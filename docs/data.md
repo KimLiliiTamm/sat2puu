@@ -48,4 +48,5 @@ Boundary purity and quality remain separate from membership.
 Prepare versioned dataset shards once and reuse them from shared GPFS across jobs.
 Search scenes by region/time and coalesce overlapping COG reads. Node-local staging
 is useful only after measuring IO. The shared project path is
-`/gpfs/helios/projects/sat2puu`; no data transfer or GPU job is claimed by this repo setup.
+`/gpfs/helios/projects/sat2puu`. The [Rocket guide](../rocket/README.md) lists what is
+there and the format of the raw cell files.
