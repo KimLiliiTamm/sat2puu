@@ -37,7 +37,7 @@ Its Ridge/RF fits are teaching baselines, not a replacement for the existing NN.
 - `scripts/`: the Rocket data pipeline. `00_labels.py` builds stand labels from the forest register, `01_scenes.py` chooses scenes and cells, `02_download.py` downloads the scenes and extracts cell values.
 - `rocket/`: [dataset guide](rocket/README.md), package tool and data checks.
 - `metsaregister_check/`: [checks of the forest register WFS](metsaregister_check/README.md).
-- `docs/`: [data](docs/data.md), [model](docs/model.md), [research findings](docs/research.md).
+- `docs/`: [data](docs/data.md), [model](docs/model.md), [architecture choice](docs/architecture_choice.md), [SR2 comparison with Liis's recipe](docs/benchmark.md), [research findings](docs/research.md).
 
 The **26.6 MB data ZIP is a Release asset**, outside Git history. It contains 1,400 known
 seen development stands, 1,624 year views and small native examples. Models, partner

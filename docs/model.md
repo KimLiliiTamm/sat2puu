@@ -33,7 +33,7 @@ excluding OTHER. Registry coefficients are not verified crown-area or pixel trut
 
 mean48 is the model for the national run. The bounded studies of per-cell attention,
 masked pretraining, a wider mean66, denser annual inputs and a whole-series MLP are
-finished and none replaced it. Start with one mean48 component (12,207 active
+finished and none replaced it ([evidence](architecture_choice.md)). Start with one mean48 component (12,207 active
 parameters) and compare width 96 (42,831) on the same groups, seed and inputs before
 training the ensemble. The [national training decisions](national_training.md) hold
 the plan and its open points.
