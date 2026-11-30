@@ -97,3 +97,69 @@ python3 rocket/dataset.py verify /path/to/prepared-version --expected-sha256 "$M
 Stage the sealed directory once under a **new**, access-controlled GPFS project directory, for example `/gpfs/helios/projects/sat2puu/data/processed/<dataset-id>/`. Transfer all files including the manifest. Run the second command on Rocket with the GPFS path and the independently saved digest before pointing any compute job at it. For large releases run verification on allocated CPU resources and use sufficient private temporary disk for the SQLite uniqueness/group index (`TMPDIR`). Distribute the version/path and digest to the team. Keep private labels, group and split membership, polygons and shard bytes out of Git.
 
 The verifier reads files in 1 MiB blocks, checks the roster one line at a time, detects repeated views or optical indices, and requires every shard to be referenced at contiguous indices starting at zero. It checks the supplied geometry/history keys and reported support. Independently audit grouping against source polygons and inspect the shard contents (view ordering, row counts, channels, finite accepted values, masks, dates and cap) before using a release for training. A CPU package check alone establishes neither scientific label validity nor tensor readiness.
+
+## Training on Rocket
+
+`train.py` trains one mean48-style component from the packed tile shards on one GPU. The model is `sat2puu/model.py`, unchanged. Scripts:
+
+| File | What it does |
+|---|---|
+| `train.py` | Selects stands, fits the train-only scaler, trains, validates each epoch, keeps `best.pt` and `last.pt`, resumes exactly after an interruption |
+| `check_tiles.py` | Read-only check of packed tiles: checksums, shapes, calendar dates, roster-to-shard links, NaN versus mask, padding, shares |
+| `gpu_check.py` | torch/CUDA/GPU info, model on the GPU against CPU, synthetic worst-case speed and memory |
+| `fake_tiles.py` | Small synthetic tiles in the same layout, for tests without real data |
+| `compare_runs.py` | Compares the final weights and epoch metrics of two runs, e.g. after a restart test |
+| `jobs/*.sbatch` | Slurm jobs for the three steps above (`-A lt`, `--gres=gpu:a100-40g:1`) |
+
+### Environment
+
+Code and venv live in your own folder under `users/<user>/`, because a venv only works for the user who created it. uv is not installed on Rocket. Put the cache on the project disk with `export UV_CACHE_DIR=/gpfs/helios/projects/sat2puu/.uv-cache`, and use `umask 002` so the team can read results. From the repository root:
+
+```bash
+uv python install 3.12                      # uv-managed Python works inside jobs without modules
+uv sync --locked --exclude-newer P7D --python-preference only-managed
+uv pip install --python .venv/bin/python pyarrow==26.0.1   # Parquet support; not in uv.lock
+mkdir -p /gpfs/helios/projects/sat2puu/runs/slurm_logs
+```
+
+- `--exclude-newer P7D` reproduces the lock's relative cutoff. Without it `--locked` reports that the lock needs updating.
+- `uv sync` removes packages that are not in the lock, including pyarrow. Run the `uv pip install` line again after any sync.
+- Jobs call `.venv/bin/python` directly.
+
+### Selection and roles
+
+- **Per-tile rosters (now):** without `--roster`, `train.py` reads every tile's `pilot_roster.parquet`. These rosters have no roles, so only `--technical-split` runs are possible. Those runs use a stable 90/10 hash split of `stand_id`, are marked `technical_only`, and are not results. `--protected-column` must name the Liis-protection column so that those stands are left out.
+- **The final roster (later):** with `--roster stands.parquet`, only `role` fit and validation rows are loaded. Calibration and test rows are never read. The script refuses to run if a `group_id` spans two roles. `primary_eligible` must be true and `target_status` must be `usable`. Stages default to L/K/V/Y (`--stage-column`, `--allowed-stages`). `--exclude-ids` drops listed stand IDs.
+
+### Recipe
+
+The defaults follow the historical mean48 recipe:
+- AdamW: LR 1e-3 constant, weight decay 1e-3, grad clip 1.0, batch 128, float32.
+- Per-stand loss: `composition + 0.25·class_balance·dominant + 0.1·purity`.
+- Model selection: the objective `half-L1 + 0.1·(1 − dominant fixed-7 macro-F1)` on validation, with an epoch cap of 40 and patience 10.
+
+The scaler uses mean and std over the fit stands' `mask=True` observations. Constant channels (the four finite fractions) get scale 1. It is stored in every checkpoint and in `scaler.json`.
+
+Assumptions still to confirm are listed in each run's `run_history.json`.
+
+### Outputs (in `--run-dir`)
+
+| File | Content |
+|---|---|
+| `config.json` | Run settings |
+| `selection.json` | How many rows each rule removed, plus fit and validation counts |
+| `stands_used.csv` | The stands that were used |
+| `scaler.json` | The fitted scaler |
+| `metrics.jsonl` | Training-loss windows and one validation record per epoch. After a resume, re-done steps appear twice; the last record wins. |
+| `run_history.json` | One record per session: code version, data checksums, GPU, timings, peak memory |
+| `last.pt`, `best.pt` | Model, optimizer, progress, RNG, scaler, priors and config |
+
+### Restart test
+
+Kill a run mid-epoch with `scancel`, then submit the same command with `--resume`. Compare it with an uninterrupted run:
+
+```bash
+.venv/bin/python rocket/compare_runs.py <uninterrupted run dir> <resumed run dir>
+```
+
+On CPU the two are bitwise identical.
