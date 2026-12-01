@@ -13,5 +13,5 @@ set -euo pipefail
 umask 002
 cd "$SLURM_SUBMIT_DIR"
 source rocket/jobs/ensemble_settings.sh
-.venv/bin/python rocket/final_eval.py prepare --ensemble "$P/runs/$ENSEMBLE" --roster "$ROSTER" --cache-root "$CACHE" --benchmark-ids "$BENCHMARK_IDS"
+.venv/bin/python rocket/final_eval.py prepare --ensemble "$P/runs/$ENSEMBLE" --roster "$ROSTER" --cache-root "$CACHE" --benchmark-ids "$BENCHMARK_IDS" --held-out-ids "$HELD_OUT_IDS"
 echo "finished at $(date -Is)"

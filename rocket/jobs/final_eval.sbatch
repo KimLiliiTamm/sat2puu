@@ -1,7 +1,7 @@
 #!/bin/bash
 # The final evaluation of the ensemble, in one job and in a fixed order (protocol: docs/final_evaluation.md):
 # validation and its gate, the correction fitted on the calibration stands, then the one scoring of
-# the test stands and of the other held-out sets, and the report. The gradient-boosting baselines
+# the test stands, of the held-out stands that earlier work had used, and of the other held-out sets, and the report. The gradient-boosting baselines
 # are scored on the same stands. Submitted by rocket/jobs/final_run.sh.
 #     sbatch rocket/jobs/final_eval.sbatch              # the real thing; submit it again to continue after an interruption
 #     sbatch rocket/jobs/final_eval.sbatch rehearsal    # the same steps on validation stands only; reads no reserved stand
@@ -19,8 +19,8 @@ set -euo pipefail
 umask 002
 cd "$SLURM_SUBMIT_DIR"
 source rocket/jobs/ensemble_settings.sh
-FLAG=""; OUT=$P/runs/$ENSEMBLE/final; LATER="test benchmark blocks young"
-if [ "${1:-}" = "rehearsal" ]; then FLAG="--rehearsal"; OUT=$P/runs/$ENSEMBLE/rehearsal; LATER="test benchmark"; fi
+FLAG=""; OUT=$P/runs/$ENSEMBLE/final; LATER="test used benchmark blocks young"
+if [ "${1:-}" = "rehearsal" ]; then FLAG="--rehearsal"; OUT=$P/runs/$ENSEMBLE/rehearsal; LATER="test used benchmark"; fi
 echo "job $SLURM_JOB_ID on $(hostname) at $(date -Is): $ENSEMBLE, $MEMBERS members $FLAG"
 mkdir -p "$OUT"
 # one evaluation at a time in this folder
@@ -29,7 +29,7 @@ trap 'rmdir "$OUT.lock"' EXIT
 for model in liis own; do
     if [ ! -f "$BASELINES/$model/model.json" ]; then echo "Baseline $BASELINES/$model is not trained; nothing was read"; exit 1; fi
 done
-DATA="--roster $ROSTER --cache-root $CACHE --benchmark-ids $BENCHMARK_IDS"
+DATA="--roster $ROSTER --cache-root $CACHE --benchmark-ids $BENCHMARK_IDS --held-out-ids $HELD_OUT_IDS"
 step() { .venv/bin/python rocket/final_eval.py "$@" --ensemble "$P/runs/$ENSEMBLE" $FLAG; }
 baselines() {  # the frozen gradient-boosting baselines on one stand set
     if [ ! -f "$OUT/features/$1.npz" ]; then

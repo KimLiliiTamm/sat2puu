@@ -150,6 +150,12 @@ def command_fit(own):
     names = [str(n) for n in table["names"]]
     role, y = table["role"], table["y"].astype(np.float64)
     fit, val = role == "fit", role == "validation"
+    excluded = None
+    if own.exclude_ids:  # stands that are held out of fitting, as for the network (train.py --fit-exclude-ids)
+        listed = {line.strip() for line in Path(own.exclude_ids).read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith("#")}
+        held = np.isin(table["stand_id"].astype(str), list(listed)) & fit
+        fit = fit & ~held
+        excluded = {"stands": int(held.sum()), "sha256": hashlib.sha256(Path(own.exclude_ids).read_bytes()).hexdigest()}
     out = Path(own.out)
     out.mkdir(parents=True, exist_ok=True)
     base = device_parameters()
@@ -191,6 +197,7 @@ def command_fit(own):
     meta["tried"] = tried
     meta["fit_stands"], meta["xgboost"] = int(fit.sum()), xgb.__version__
     meta["features_version"] = str(table["features_version"])
+    meta["fit_exclude_ids"] = excluded
     (out / "model.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
     save_npz(out / "validation_predictions.npz", stand_id=table["stand_id"][val], y=table["y"][val], cells=table["cells"][val],
              composition=shares.astype(np.float32))
@@ -211,7 +218,8 @@ def command_predict(own):
     shares = predict_shares(folder, meta, features_of(table, meta))
     Path(own.out).parent.mkdir(parents=True, exist_ok=True)
     save_npz(own.out, stand_id=table["stand_id"], y=table["y"], cells=table["cells"], composition=shares.astype(np.float32),
-             recipe=np.array(meta["recipe"]), model_sha256=np.array(model_sha256(folder, meta)))
+             recipe=np.array(meta["recipe"]), model_sha256=np.array(model_sha256(folder, meta)),
+             fit_exclude_ids_sha256=np.array((meta.get("fit_exclude_ids") or {}).get("sha256", "")))
     log(f"{meta['recipe']}: {len(shares):,} stands predicted, written to {own.out}")
     return 0
 
@@ -223,6 +231,7 @@ def main(argv=None):
     sub.add_argument("--recipe", choices=("liis", "own"), required=True)
     sub.add_argument("--features", required=True, help="training.npz of rocket/stand_features.py")
     sub.add_argument("--out", required=True)
+    sub.add_argument("--exclude-ids", help="text file with stand IDs to leave out of the fit (the held-out stands of the final run)")
     sub.add_argument("--rounds", type=int, default=MOST_ROUNDS, help="most boosting rounds of the own recipe")
     sub.add_argument("--patience", type=int, default=PATIENCE, help="early-stopping rounds of the own recipe")
     sub = commands.add_parser("predict")

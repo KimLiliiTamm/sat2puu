@@ -14,8 +14,8 @@ few numbers about the stand's support (cells, coverage, valid dates).
 
     .venv/bin/python rocket/stand_features.py --set training --roster ROSTER --cache-root CACHE --cells-dir COVERAGE --out FOLDER
 
---set training gives the eligible fit and validation stands (with their role); calibration, test
-and benchmark are the stand sets of rocket/final_eval.py and are built only in the final run.
+--set training gives the eligible fit and validation stands (with their role); the other sets are
+the stand sets of rocket/final_eval.py and are built only in the final run.
 Writes FOLDER/<set>.npz: stand_id, role, y, features (float32, NaN where a window has no valid date), names.
 """
 from __future__ import annotations
@@ -139,6 +139,7 @@ def main(argv=None):
     parser.add_argument("--cache-root", required=True)
     parser.add_argument("--cells-dir", required=True, help="folder with the coverage tables cells_<tile>.parquet")
     parser.add_argument("--benchmark-ids")
+    parser.add_argument("--held-out-ids")
     parser.add_argument("--rehearsal", action="store_true", help="as in final_eval.py: halves of validation stand in for the reserved sets")
     parser.add_argument("--out", required=True)
     parser.add_argument("--batch", type=int, default=256)
@@ -150,7 +151,7 @@ def main(argv=None):
     evaluation = Path(own.out).parent
     if own.set == "calibration" and not own.rehearsal and not final_eval.gate_passed(evaluation):
         raise SystemExit(f"The calibration stands are read only after the validation gate has passed ({evaluation / 'gate.json'})")
-    if own.set in ("test", "benchmark", "blocks", "young") and not (evaluation / "calibration.json").exists():
+    if own.set not in ("training", "validation", "calibration") and not (evaluation / "calibration.json").exists():
         raise SystemExit(f"The {own.set} stands are read only after the correction is frozen ({evaluation / 'calibration.json'})")
     args = train.parse_args(["--roster", own.roster, "--cache-root", own.cache_root, "--run-dir", own.out])
     roster, sources, _ = train.load_roster(args)

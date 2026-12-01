@@ -187,7 +187,7 @@ On the evening of 1 December seven independent reviewers went through the whole 
 | Size study (width 192, flag), one seed | 15.60 | 16.38 | 12.94 |
 | Size study, four seeds | 15.26 | 16.00 | 12.72 |
 
-The forecast for four members of the final recipe on the test stands is about 15.4 pp, and about 15.1 after the correction ([final evaluation](final_evaluation.md)).
+Mixed in their real proportion (18.1 % of the eligible stands were used in earlier work) one model of the final recipe is at about 15.2 pp. So that the final test reflects all eligible stands and not only the harder ones, 8,494 earlier-used fit stands are left out of the final members' training and scored with the test stands (Osvald's decision of 1 December). The forecast for four members is about 14.8 pp on all eligible stands (14.5 after the correction) and about 15.4 pp (15.1) on the test stands alone ([final evaluation](final_evaluation.md)).
 
 **A decaying learning rate does not help the final recipe** (`runs/2026-12-01_b9_*`, seed 42). The final model starts to get worse after epoch 14, so two runs with a cosine decay were tried:
 
@@ -204,13 +204,15 @@ All within the seed noise of about 0.03 pp. The averaged weights already give wh
 | Model | Share error | Dominant species correct | False-pure |
 |---|---:|---:|---:|
 | The fit-set average for every stand | 56.9 | | |
-| XGBoost, Liis's recipe (Sentinel-2 part) | 24.33 | 79.8 % | 1.2 % |
+| XGBoost, Liis's recipe (Sentinel-2 part) | 24.38 | 79.8 % | 1.3 % |
 | XGBoost, our own (best of four settings) | 19.87 | 81.6 % | 4.8 % |
 | The network, final recipe, one model | 15.04 | 87.3 % | 2.6 % |
 
 - Liis's recipe here means her features that come from Sentinel-2 (per stand and ten-day window the mean of ten bands and four indices, and her seasonal signature features) with her model settings (seven regressors, 400 trees, depth 6). Her lidar-height and soil features are not available for the national stands.
 - Our own version adds statistics over a stand's dates and between its cells and the cell coverage. Of the settings tried, one model trained on the shares through a softmax (depth 8) was best; seven independent regressors reached 22.4 pp. It stopped at its cap of 3,000 rounds, so a little more is possible.
 - Both baselines go through the final evaluation on the same stands as the network, each with its own correction.
+
+**The calibration phase cannot do more than the current correction** (a panel of three explorations and a skeptic, about sixty variants on validation predictions, cross-fitted by 5 km square; Osvald's local `reports/calibration_ideas_2026-12-01/`). Other ways of reshaping the shares, using the network's purity and dominant outputs, small models on all outputs and separate corrections by stand size gain at most 0.03 pp, which is what picking the best of many variants produces by itself. The purity output knows almost nothing about mixed stands that the shares do not already show. Rules that seemed to halve the false-pure rate only parked stands at 0.79, just under the 0.8 line. What would help is information the outputs do not hold: knowing which species are present in a stand would be worth 2.5 pp.
 
 **Stated as limits, not changed:** what the scene classification calls clear still contains some haze and cloud edge (no effect on the error was measurable in two tiles after controls); the network cannot tell the satellite and orbit of an image; each tile's calendar of dates identifies the tile, so the network can learn regional habits although no coordinates enter; attention over dates has not been retried at this data size; the label-age effect (stands inventoried in 2022 score worse than those of 2025, mostly in the older stages) is reported by stage and year, not removed.
 
@@ -245,7 +247,7 @@ A per-stand confidence is also feasible: an expected-error estimate from the mod
 
 1. The final run is one command and is ready: four members of width 384 with one extra hidden layer per stage, then the evaluation ([Training on Rocket, the final run](rocket_training.md#the-final-run)). What it measures and how the numbers are to be read is fixed in [final evaluation](final_evaluation.md), written before any reserved stand was read.
 2. Ensemble size four was chosen by Osvald: eight would be about 0.07 pp better in the size study. Members can be added later without retraining the first ones.
-3. The correction's primary penalty (1) is a team decision that has to be made before the run, not after: the table in [final evaluation](final_evaluation.md) shows what each value costs.
+3. The correction's primary penalty is 1 (Osvald, 1 December); the table in [final evaluation](final_evaluation.md) shows what each value costs. Penalties 0, 0.5 and 2 are reported next to it.
 
 ## Caveats
 

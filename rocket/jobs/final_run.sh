@@ -6,7 +6,7 @@
 # calibration, the one scoring of the test stands and the other held-out sets, the baselines, the report.
 # Nothing is submitted if a check fails. Settings: rocket/jobs/ensemble_settings.sh. Protocol: docs/final_evaluation.md.
 set -euo pipefail
-for v in ENSEMBLE HIDDEN LAYERS RECIPE COVERAGE INPUTS ROSTER CACHE MEMBERS GATE_ENSEMBLE_PP GATE_MEMBER_PP PENALTY PENALTIES_ALSO BENCHMARK_IDS CELLS_REFERENCE BASELINES; do
+for v in ENSEMBLE HIDDEN LAYERS RECIPE COVERAGE INPUTS ROSTER CACHE MEMBERS GATE_ENSEMBLE_PP GATE_MEMBER_PP PENALTY PENALTIES_ALSO BENCHMARK_IDS CELLS_REFERENCE BASELINES HELD_OUT_IDS; do
     if [ -n "${!v+x}" ]; then echo "NOTE: $v=${!v} comes from your shell, not from rocket/jobs/ensemble_settings.sh (unset it unless you mean it)"; fi
 done
 source rocket/jobs/ensemble_settings.sh 2>/dev/null || { echo "Run this from the folder that holds rocket/ and sat2puu/"; exit 1; }
