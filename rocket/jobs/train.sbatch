@@ -6,14 +6,17 @@
 #         --tiles 34VEL --technical-split --protected-column <column> --max-epochs 3 \
 #         --run-dir /gpfs/helios/projects/sat2puu/runs/2026-12-01_technical_mean48_s42
 # Continue an interrupted run: submit the same command again with --resume added.
-# Change resources at submission if needed, e.g. sbatch --time=08:00:00 --mem=96G rocket/jobs/train.sbatch ...
+# Right-size every run (UT HPC asks for 90-100% use of what is requested): the defaults below
+# fit a technical test on a few tiles. Size larger runs from the measured peak RSS in the run's
+# run_history.json, e.g. sbatch --time=08:00:00 --mem=64G rocket/jobs/train.sbatch ...
+# Another GPU type when pegasus is busy: sbatch --gres=gpu:a100-80g:1 (or h200-141g / b200-180g).
 # The log folder must exist: /gpfs/helios/projects/sat2puu/runs/slurm_logs
 #SBATCH --job-name=sat2puu-train
 #SBATCH --account=lt
 #SBATCH --partition=gpu
 #SBATCH --gres=gpu:a100-40g:1
-#SBATCH --cpus-per-task=8
-#SBATCH --mem=64G
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=32G
 #SBATCH --time=02:00:00
 #SBATCH --output=/gpfs/helios/projects/sat2puu/runs/slurm_logs/%x-%j.out
 

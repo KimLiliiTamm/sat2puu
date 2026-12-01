@@ -117,11 +117,12 @@ Code and venv live in your own folder under `users/<user>/`, because a venv only
 
 ```bash
 uv python install 3.12                      # uv-managed Python works inside jobs without modules
-uv sync --locked --exclude-newer P7D --python-preference only-managed
+UV_CONCURRENT_INSTALLS=2 uv sync --locked --exclude-newer P7D --python-preference only-managed
 uv pip install --python .venv/bin/python pyarrow==26.0.1   # Parquet support; not in uv.lock
 mkdir -p /gpfs/helios/projects/sat2puu/runs/slurm_logs
 ```
 
+- Installing is allowed on the login node (UT HPC docs show `pip install` there). Computation is not. `UV_CONCURRENT_INSTALLS=2` keeps the sync within the login node's 2 cores.
 - `--exclude-newer P7D` reproduces the lock's relative cutoff. Without it `--locked` reports that the lock needs updating.
 - `uv sync` removes packages that are not in the lock, including pyarrow. Run the `uv pip install` line again after any sync.
 - Jobs call `.venv/bin/python` directly.
@@ -156,10 +157,21 @@ Assumptions still to confirm are listed in each run's `run_history.json`.
 
 ### Restart test
 
-Kill a run mid-epoch with `scancel`, then submit the same command with `--resume`. Compare it with an uninterrupted run:
+Kill a run mid-epoch with `scancel`, then submit the same command with `--resume`. Compare it with an uninterrupted run in a small job on the `testing` partition, not on the login node:
 
 ```bash
-.venv/bin/python rocket/compare_runs.py <uninterrupted run dir> <resumed run dir>
+srun -A lt -p testing --time=00:10:00 --cpus-per-task=1 --mem=2G \
+    .venv/bin/python rocket/compare_runs.py <uninterrupted run dir> <resumed run dir>
 ```
 
 On CPU the two are bitwise identical.
+
+### UT HPC rules that shape these jobs
+
+From docs.hpc.ut.ee:
+- **Login nodes:** no computation. Real work goes through `sbatch` or `srun`.
+- **Resources:** request what you use (aim for 90–100%). GPUs are exclusive while allocated, so don't keep one idle.
+- **Temporary data:** goes in the node's `/tmp` and is deleted before the job ends. `gpu_check.sbatch` does this.
+- **Project data:** never copy project data into a home directory.
+- **GPU types:** `a100-40g` (pegasus), `a100-80g` (pegasus2), `h200-141g` (firefly1–3) and `b200-180g` (shepard2–3). `tesla` (V100) is not supported by this torch build.
+- **Watching GPU use of a running job:** `srun --jobid <id> --pty bash`, then `nvidia-smi`.

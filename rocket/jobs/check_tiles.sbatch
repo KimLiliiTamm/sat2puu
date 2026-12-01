@@ -8,7 +8,7 @@
 #SBATCH --account=lt
 #SBATCH --partition=main
 #SBATCH --cpus-per-task=2
-#SBATCH --mem=8G
+#SBATCH --mem=4G
 #SBATCH --time=01:00:00
 #SBATCH --output=/gpfs/helios/projects/sat2puu/runs/slurm_logs/%x-%j.out
 
