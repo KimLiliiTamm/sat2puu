@@ -674,6 +674,9 @@ def main(argv=None):
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
 
+    # --stop-after-steps fires only when this session crosses that step, so a resumed run that
+    # repeats the same flags continues instead of stopping again at once.
+    session_start_step = progress["global_step"]
     model.train()
     while progress["epoch"] < args.max_epochs:
         epoch = progress["epoch"]
@@ -705,7 +708,7 @@ def main(argv=None):
                 window_loss, window_steps, window_started = 0.0, 0, time.perf_counter()
             if progress["step_in_epoch"] < steps_per_epoch and progress["global_step"] % args.checkpoint_every == 0:
                 save_checkpoint(last_path, model, optimizer, progress, setup)
-            if args.stop_after_steps and progress["global_step"] >= args.stop_after_steps:
+            if args.stop_after_steps and session_start_step < args.stop_after_steps <= progress["global_step"]:
                 save_checkpoint(last_path, model, optimizer, progress, setup)
                 log(f"Stopping after {progress['global_step']} steps as requested (--stop-after-steps)")
                 return 0

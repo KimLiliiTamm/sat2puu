@@ -32,8 +32,8 @@ def main(argv=None):
     b = torch.load(b_dir / args.checkpoint, map_location="cpu", weights_only=False)
     largest = max(float((a["model"][k].float() - b["model"][k].float()).abs().max()) for k in a["model"])
     identical = all(torch.equal(a["model"][k], b["model"][k]) for k in a["model"])
-    print(f"{args.checkpoint}: progress A {a['progress']['epoch']}/{a['progress']['global_step']} "
-          f"B {b['progress']['epoch']}/{b['progress']['global_step']} (epoch/global step)")
+    print(f"{args.checkpoint}: {a_dir.name} at {a['progress']['epoch']}/{a['progress']['global_step']}, "
+          f"{b_dir.name} at {b['progress']['epoch']}/{b['progress']['global_step']} (epoch/global step)")
     print(f"model weights identical: {identical}; largest difference {largest:.3g}")
     ma, mb = epoch_metrics(a_dir), epoch_metrics(b_dir)
     same = ma == mb

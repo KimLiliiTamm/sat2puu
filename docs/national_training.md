@@ -13,6 +13,7 @@
 | Model | Working default: mean48 first, width 96 as the challenger, 4–8 ensemble members before more. |
 | Outer split | Open. This document says random by physical stand group. The county tables carry a county `fold` and an `in_test_cells` flag for stands that intersect the 5 km cells of `data/reference/test_cells.csv`. Settle which one defines the roles before they are assigned. |
 | Not built yet | The roster and registry package, physical groups and roles, the per-stand optical release, the CUDA loader and the training job. |
+| Update 1 December | The national split and the verified release (`national_release_vB6GKJlB`) exist, made by Mia. The CUDA loader and training job passed loader, reproducibility and restart checks on that release. See [Training on Rocket](rocket_training.md). The first real run comes next. |
 
 ## Who gets a composition label?
 
