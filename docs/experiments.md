@@ -15,9 +15,13 @@ All numbers are on the 38,335 eligible **validation** stands of `national_releas
 | Width 192 with the inside-cell flag (eight seeds: 15.59–15.64) | 15.60 pp | 87.0 % | 2.3 % |
 | Width 192 with cell coverage instead of the flag (four seeds) | 15.46–15.52 pp | 87.0 % | 2.1–2.5 % |
 | Width 512 with the flag (one seed) | 15.42 pp | 87.0 % | 2.6 % |
+| Width 192 with coverage and one extra layer per stage (two seeds) | 15.20 pp | 87.1 % | 2.5 % |
+| Width 384 with coverage and one extra layer per stage (one seed) | 15.04 pp | 87.3 % | 2.6 % |
 | Four seeds of width 192 with the flag, averaged | 15.26 pp | 87.3 % | 1.9 % |
 | Eight seeds averaged | 15.20 pp | 87.4 % | 1.9 % |
 | Eight seeds averaged, after the correction (penalty 1) | 14.74 pp | | 2.2 % |
+| Two seeds of the deeper width 192 with coverage, averaged | 14.99 pp | 87.4 % | 2.2 % |
+| The same two, after the correction | 14.62 pp | | |
 
 "Dominant species correct" uses the largest predicted share, on stands with a unique largest registry share. "False-pure" counts stands whose largest registry share is below 0.6 but where one named species is predicted at 0.8 or more. Single models are scored at the best epoch of their averaged weights.
 
@@ -35,7 +39,8 @@ These are what the next runs use. The final width, ensemble size and correction 
 - **Compact inputs** (`--compact-inputs`, commit `0b1eddaf`): 14 optical values and 5 date features per observation. The other 22 of the original 41 inputs never varied: four 10 m finite-fraction channels are 1 for every accepted observation, and the 18 visibility flags only mattered in the old masked pretraining. With and without them the error is the same (15.60 pp both, difference −0.00 [−0.06, +0.05]).
 - **All chosen dates, not one per ten-day window.** `--one-date-per-window` (at most 24 dates per stand) is worse by 0.26 pp [0.19, 0.32] at width 120, in every stand-size class.
 - **No cosine decay, no stronger weight decay.** Cosine at the same 40-epoch budget ended at 18.14 pp against 17.64 for constant rate with averaged weights. Weight decay 0.05 instead of 0.001 at width 256 reached 15.67 pp after 80 epochs against 15.53 after 26.
-- **Width is not settled.** With the flag, each step up still helps a little: 192: 15.60, 256: 15.53, 384: 15.48, 512: 15.42 (table below). Wider models reach their best epoch sooner and then get worse, so the training time of a run grows less than the epoch time.
+- **One more hidden layer in every stage** (`--extra-layers 1,1,1`, commit `bd2c1afb`). The network had two layers per observation, then one per cell and one per stand after the dates are averaged. With one more in each, width 192 goes from 15.52 to 15.20 pp, the same on a second seed, and the gain stays when two seeds are averaged (15.26 to 14.99). Two or three more layers add nothing.
+- **Width is not settled; 384 looks like the end of the gains.** With the extra layers: 192: 15.20, 256: 15.12, 384: 15.04, 512: 15.05. Without them width 512 reaches 15.35, so depth buys more than width. Wider and deeper models reach their best epoch sooner and then get worse, so the training time of a run grows less than the epoch time.
 - **No extra regularization at width 120 or below.** A sample of fit stands scores within 0.3 pp of validation there, so the model is not overfitting; dropout, label smoothing or mixup would add to the shrinkage toward the average that is already the main error.
 
 ## Runs
@@ -113,6 +118,28 @@ Batch 6, compact inputs and cell coverage at width 192 (`runs/2026-12-01_b6_*`; 
 - At seed 42 the gain from coverage sits in stands of 6–10 cells (−0.13 pp) and 11–25 cells (−0.21 pp); larger stands are unchanged. The 164 validation stands with at most five cells got worse (+1.4 pp), too few stands to judge from one seed.
 - Seeds 137, 271 and 314 of this table were trained five at a time on one H200 (see Cards and cost).
 
+Batches 7 and 8, deeper networks and width (`runs/2026-12-01_b7_*`, `b8_*`; compact inputs and cell coverage, seed 42 unless noted). "Extra layers" are more hidden layers in the per-observation, per-cell and per-stand stage; 0, 0, 0 is the network used until now:
+
+| Width | Extra layers | Parameters | Share error | After the correction | Best epoch | Seconds per epoch, A100 |
+|---:|---|---:|---:|---:|---:|---:|
+| 192 | 0, 0, 0 (seeds 42, 137) | 156 k | 15.52 / 15.46 | 15.16 / 15.10 | 29 / 32 | 19 |
+| 192 | 1, 0, 0 | 193 k | 15.36 | 14.99 | 24 | |
+| 192 | 0, 1, 1 | 230 k | 15.38 | 15.07 | 24 | |
+| 192 | 1, 1, 1 (seeds 42, 137) | 267 k | 15.20 / 15.20 | 14.86 / 14.89 | 21 / 22 | 29 |
+| 192 | 2, 2, 2 | 378 k | 15.21 | 14.87 | 20 | 38 |
+| 192 | 3, 3, 3 | 489 k | 15.21 | 14.88 | 23 | 47 |
+| 256 | 1, 1, 1 | 470 k | 15.12 | 14.80 | 18 | 43 |
+| 384 | 1, 1, 1 | 1.05 M | 15.04 | 14.74 | 15 | |
+| 512 | 0, 0, 0 | 1.07 M | 15.35 | 14.94 | 13 | |
+| 512 | 0, 1, 1 | 1.60 M | 15.18 | 14.79 | 12 | |
+| 512 | 1, 1, 1 | 1.86 M | 15.05 | 14.71 | 12 | |
+
+- **One extra layer per stage is worth about 0.3 pp** at width 192 (−0.32 [−0.38, −0.26] at seed 42, −0.26 at seed 137) and at width 512 (−0.30). The per-observation layer and the cell and stand layers each bring about half. It helps in every stand-size class, most in stands of 6–10 cells (−0.47 pp).
+- **More than one extra layer adds nothing** (+0.02 [−0.04, +0.07] for two, the same for three).
+- **Width with the deeper network:** 256 is 0.08 pp better than 192 [0.04, 0.13], 384 a further 0.07 [0.02, 0.12], and 512 equals 384 (0.00 [−0.04, +0.05]).
+- **The gain survives averaging:** two seeds of the deeper width 192 average to 14.99 pp (14.62 after the correction), against 15.26 (14.85) for two seeds without the extra layers.
+- The extra per-observation layer is what costs time (about 10 s per epoch on an A100 at width 192); the cell and stand layers see few inputs and are almost free. Widths 384 and 512 were trained two at a time on an H200 and have no A100 timing.
+
 ## The ensemble study
 
 Plan with decision rules written before the runs finished: Osvald's local `reports/ensemble_study_2026-12-01/plan.md`. All members have width 192 and the inside-cell flag (`runs/study_w192_inside*`). Numbers are share error on validation; "corrected" applies the correction below (penalty 1), cross-fitted with one fixed fold assignment.
@@ -139,9 +166,10 @@ Plan with decision rules written before the runs finished: Osvald's local `repor
 
 - **The training step no longer waits for the GPU** (commit `26a56958`). The trainer used to read values back from the GPU about 19 times per step. Without that an epoch at width 192 (compact inputs, coverage) takes 19 s instead of 27 s on an A100-40g and 9.3 s instead of 11.7 s on an H200, with bit-identical weights and metrics. All timings in the tables above are from before this change.
 - **One run per card:** an H200 or B200 is about twice as fast as an A100 and costs four times as much per hour, so a width-192 run costs about €0.12 on an A100 and €0.22 on an H200.
-- **Several runs on one large card** only pay with NVIDIA MPS started inside the job: five runs at once took 33–37 s per epoch each with the old step (1.6 times the throughput of one run alone, about €0.19 per run). Without MPS the processes take turns and four at once took 65 s per epoch each. Each process holds its own copy of the data on the card (about 24 GiB), so five fit on an H200.
+- **Several runs on one large card** only pay with NVIDIA MPS started inside the job, and only for small models (two deeper runs of width 384 and 512 at once took as long as one after the other): five runs at once took 33–37 s per epoch each with the old step (1.6 times the throughput of one run alone, about €0.19 per run). Without MPS the processes take turns and four at once took 65 s per epoch each. Each process holds its own copy of the data on the card (about 24 GiB), so five fit on an H200.
+- **Scoring belongs on a GPU:** one job that loads the data once scores six finished runs in a minute (2–6 s per model); on eight CPU cores a wide model takes two minutes.
 - `sbatch` wants the GPU type named: `--gres=gpu:a100-40g:1`, `gpu:h200-141g:1`, `gpu:b200-180g:1`.
-- All runs of 1 December together cost about €14.
+- All runs of 1 December together cost about €16.
 
 ## What the first run's errors look like
 
@@ -172,7 +200,7 @@ A per-stand confidence is also feasible: an expected-error estimate from the mod
 
 ## Open decisions and next steps
 
-1. Width (192 to 512), cell coverage or the yes/no flag, ensemble size: team decisions; the tables above are the evidence.
+1. Width (384, or 256 as the smaller option, with one extra layer per stage) and ensemble size: team decisions; the tables above are the evidence. Cell coverage and compact inputs are what the launcher uses. The size study was done at width 192 without the extra layers; the first two seeds of the deeper network gain as much from averaging as before.
 2. A one-command launcher for the final ensemble (`rocket/jobs/ensemble.sbatch`, scoring with `rocket/predict.py`); its settings are placeholders until the decisions are made.
 3. Then, on the final model or ensemble: the correction fitted on the calibration stands with a false-pure budget chosen by the team, and one scoring on the test stands.
 
