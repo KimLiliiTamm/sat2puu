@@ -464,7 +464,7 @@ class StandData:
         self.empty = cells
         self.count = torch.from_numpy(self.count_numpy).to(device)
         self.offset = torch.cumsum(self.count, 0) - self.count
-        self.slots = torch.from_numpy(table["slots"]).to(device)
+        self.slots_numpy = table["slots"]  # date slots per stand; kept on the CPU, read by every batch
         self.dates = torch.from_numpy(table["dates"]).to(device)
         self.y = torch.from_numpy(self.y_numpy).to(device)
         self.mean = self.scale = self.clip = None  # set by use_scaler
@@ -533,7 +533,7 @@ class StandData:
             mask[start:stop] = self.mask[start:stop].gather(1, slot) & seen[stand_of_cell[start:stop]]
         self.x, self.mask = x, mask
         self.dates = torch.where(seen, self.dates.gather(1, chosen), float("nan"))
-        self.slots = torch.full_like(self.slots, windows)
+        self.slots_numpy = np.full_like(self.slots_numpy, windows)
         return float(seen.float().sum(1).mean())
 
     def fit_scaler(self, fit_index):
@@ -565,11 +565,16 @@ class StandData:
         self.scale = torch.tensor(scaler["scale"], dtype=torch.float32, device=self.device)
         self.clip = scaler["clip"]  # archive recipe: scaled values clipped to +-8
 
-    def batch(self, index):
-        """Scaled x, mask, dates, shares and (if loaded) inside flags for these stands, padded to the largest stand."""
-        index = torch.as_tensor(index, device=self.device)
+    def batch(self, index, on_device=None):
+        """Scaled x, mask, dates, shares and (if loaded) inside flags for these stands, padded to the largest stand.
+
+        index: numpy array of stand rows. on_device: the same rows already on the device (a slice of
+        an order uploaded once), so the step does not wait for copying the index.
+        """
+        # padding sizes from the CPU copies: reading them back from the GPU would wait for it
+        cells, slots = int(self.count_numpy[index].max()), int(self.slots_numpy[index].max())
+        index = torch.as_tensor(index, device=self.device) if on_device is None else on_device
         count = self.count[index]
-        cells, slots = int(count.max()), int(self.slots[index].max())
         position = torch.arange(cells, device=self.device)
         cell = torch.where(position[None] < count[:, None], self.offset[index][:, None] + position[None], self.empty)
         mask = self.mask[cell, :slots]
@@ -617,13 +622,14 @@ def priors_and_class_weights(y_fit):
             "class_balance_weights": weights.float().tolist()}
 
 
-def recipe_loss(prediction, aux, y, class_weights, dominant_weight, purity_weight):
-    dominant, purity = targets_from_composition(y)
-    _, terms = multitask_loss(prediction, aux, y, dominant, purity)
+def recipe_loss(prediction, aux, y, dominant, purity, class_weights, dominant_weight, purity_weight):
+    """dominant, purity: the batch's rows of targets_from_composition (checked once after loading).
+    The terms come back as detached tensors; converting them waits for the GPU, so only at a log."""
+    _, terms = multitask_loss(prediction, aux, y, dominant, purity, validate_targets=False)
     class_balance = dominant @ class_weights
     per_stand = terms["composition"] + dominant_weight * class_balance * terms["dominant"] \
         + purity_weight * terms["purity"]
-    return per_stand.mean(), {name: float(value.detach().mean()) for name, value in terms.items()}
+    return per_stand.mean(), {name: value.detach().mean() for name, value in terms.items()}
 
 
 def macro_f1_and_accuracy(true_main, guess):
@@ -664,17 +670,22 @@ def validation_metrics(y, composition, dominant, purity):
 def evaluate(model, data, batches):
     """Validation metrics; `batches` is a fixed list of index arrays (sorted by size, so little padding)."""
     model.eval()
+    order = np.concatenate(batches)
+    order_on_device = torch.as_tensor(order, device=data.device)  # one copy per pass
     outputs = {"composition": [], "dominant": [], "purity": []}
+    start = 0
     with torch.inference_mode():
         for index in batches:
-            x, mask, dates, _, inside = data.batch(index)
+            x, mask, dates, _, inside = data.batch(index, order_on_device[start:start + len(index)])
+            start += len(index)
             composition, aux = model(x, mask, dates, return_aux=True, inside=inside)
-            outputs["composition"].append(composition.float().cpu().numpy())
-            outputs["dominant"].append(aux["dominant"].float().cpu().numpy())
-            outputs["purity"].append(aux["purity"].float().cpu().numpy())
+            outputs["composition"].append(composition.float())
+            outputs["dominant"].append(aux["dominant"].float())
+            outputs["purity"].append(aux["purity"].float())
+        # one copy to the CPU per head and pass
+        outputs = {k: torch.cat(v).cpu().numpy() for k, v in outputs.items()}
     model.train()
-    return validation_metrics(data.y_numpy[np.concatenate(batches)],
-                              *(np.concatenate(outputs[k]) for k in ("composition", "dominant", "purity")))
+    return validation_metrics(data.y_numpy[order], *(outputs[k] for k in ("composition", "dominant", "purity")))
 
 
 def learning_rate(args, global_step, total_steps):
@@ -942,6 +953,9 @@ def main(argv=None):
         average.requires_grad_(False)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     class_weights = torch.tensor(priors["class_balance_weights"], dtype=torch.float32, device=device)
+    # the targets never change: check them and derive the dominant and purity targets once (row by
+    # row, so a batch gathers exactly the rows it would have computed)
+    dominant_target, purity_target = targets_from_composition(data.y)
     setup = {"scaler": scaler, "priors": priors, "config": vars(args), "data": data_record,
              "model_spec": {"arm": "optical_mean", "hidden": args.hidden, "coverage_cell_scale": "log(50)",
                             "cell_inside": cell_input, "compact_inputs": args.compact_inputs,
@@ -1005,22 +1019,41 @@ def main(argv=None):
     # --stop-after-steps fires only when this session crosses that step, so a resumed run that
     # repeats the same flags continues instead of stopping again at once.
     session_start_step = progress["global_step"]
+
+    # Reading a value back from the GPU waits for all queued work, so a step does not: the loss is
+    # summed on the device and checked only where the run writes something (a log, a checkpoint,
+    # the end of an epoch). A float64 sum of float32 losses is finite exactly when every loss was.
+    # After a non-finite loss the next step may instead stop in the purity loss (NaN weights fail
+    # its range check); either way nothing is written after the bad step.
+    def new_window():
+        # float64, adding the float32 losses in step order: the same number as summing Python floats
+        return torch.zeros((), dtype=torch.float64, device=device), 0, time.perf_counter(), progress["step_in_epoch"]
+
+    def check_window(window_loss, first_step):
+        if not torch.isfinite(window_loss):
+            raise SystemExit(f"Non-finite loss in epoch {progress['epoch']}, steps {first_step}-{progress['step_in_epoch'] - 1}")
+
     model.train()
     while progress["epoch"] < args.max_epochs:
         epoch = progress["epoch"]
         batches = epoch_batches(fit_index, data.count_numpy, args.seed, epoch, args.batch_size, args.bucket_batches)
+        # the epoch's batch order goes to the device in one copy
+        order_on_device = torch.as_tensor(np.concatenate(batches), device=device)
+        batch_ends = np.cumsum([len(index) for index in batches])
         epoch_started = time.perf_counter()
-        window_loss, window_steps, window_started = 0.0, 0, time.perf_counter()
+        window_loss, window_steps, window_started, window_first = new_window()
         while progress["step_in_epoch"] < steps_per_epoch:
-            x, mask, dates, y, inside = data.batch(batches[progress["step_in_epoch"]])
+            index = batches[progress["step_in_epoch"]]
+            end = int(batch_ends[progress["step_in_epoch"]])
+            index_on_device = order_on_device[end - len(index):end]
+            x, mask, dates, y, inside = data.batch(index, index_on_device)
             rate = learning_rate(args, progress["global_step"], total_steps)
             for group in optimizer.param_groups:
                 group["lr"] = rate
             optimizer.zero_grad(set_to_none=True)
             prediction, aux = model(x, mask, dates, return_aux=True, inside=inside)
-            loss, terms = recipe_loss(prediction, aux, y, class_weights, args.dominant_weight, args.purity_weight)
-            if not torch.isfinite(loss):
-                raise SystemExit(f"Non-finite loss at epoch {epoch}, step {progress['step_in_epoch']}")
+            loss, terms = recipe_loss(prediction, aux, y, dominant_target[index_on_device], purity_target[index_on_device],
+                                      class_weights, args.dominant_weight, args.purity_weight)
             loss.backward()
             grad_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)
             optimizer.step()
@@ -1032,22 +1065,27 @@ def main(argv=None):
                 with torch.no_grad():
                     for kept_weight, weight in zip(average.parameters(), model.parameters()):
                         kept_weight.lerp_(weight, 1 - decay)
-            window_loss += float(loss.detach())
+            window_loss += loss.detach().double()
             window_steps += 1
             if progress["global_step"] % args.log_every == 0:
+                check_window(window_loss, window_first)
                 elapsed = time.perf_counter() - window_started
                 append_jsonl(metrics_path, {"type": "train", "epoch": epoch, "step_in_epoch": progress["step_in_epoch"],
-                                            "global_step": progress["global_step"], "loss": window_loss / window_steps,
-                                            "last_terms": terms, "grad_norm": float(grad_norm), "lr": rate,
+                                            "global_step": progress["global_step"], "loss": float(window_loss) / window_steps,
+                                            "last_terms": {name: float(value) for name, value in terms.items()},
+                                            "grad_norm": float(grad_norm), "lr": rate,
                                             "steps_per_second": window_steps / max(elapsed, 1e-9)})
-                window_loss, window_steps, window_started = 0.0, 0, time.perf_counter()
+                window_loss, window_steps, window_started, window_first = new_window()
             if progress["step_in_epoch"] < steps_per_epoch and progress["global_step"] % args.checkpoint_every == 0:
+                check_window(window_loss, window_first)
                 save_checkpoint(last_path, model, average, optimizer, progress, setup)
             if args.stop_after_steps and session_start_step < args.stop_after_steps <= progress["global_step"]:
+                check_window(window_loss, window_first)
                 save_checkpoint(last_path, model, average, optimizer, progress, setup)
                 log(f"Stopping after {progress['global_step']} steps as requested (--stop-after-steps)")
                 return 0
 
+        check_window(window_loss, window_first)
         train_seconds = time.perf_counter() - epoch_started
         metrics = evaluate(model, data, validation_batches)
         improved = progress["best_objective"] is None or metrics["objective"] < progress["best_objective"] - args.min_delta

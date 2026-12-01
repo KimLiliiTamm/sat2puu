@@ -236,18 +236,21 @@ def _validate_simplex(target):
 
 
 def multitask_loss(prediction, aux, composition_target=None, dominant_target=None,
-                   purity_target=None, dominant_weight=.25, purity_weight=.1):
+                   purity_target=None, dominant_weight=.25, purity_weight=.1, validate_targets=True):
     """Per-stand losses; auxiliary weights0 yields composition-only supervision.
 
     Dominant-only rows can train the classifier without fabricated shares.
     Batches with differing label availability should be collated separately.
+    validate_targets=False skips the value checks of the targets (each waits for the GPU); only for
+    callers that checked fixed targets once beforehand. Shape checks always run.
     """
     if dominant_weight < 0 or purity_weight < 0:
         raise ValueError("nonnegative loss weights required")
     loss = prediction.sum(1) * 0
     terms = {}
     if composition_target is not None:
-        _validate_simplex(composition_target)
+        if validate_targets:
+            _validate_simplex(composition_target)
         if composition_target.shape != prediction.shape:
             raise ValueError("composition target shape differs")
         ce = -(composition_target * prediction.clamp_min(1e-7).log()).sum(1)
@@ -256,13 +259,15 @@ def multitask_loss(prediction, aux, composition_target=None, dominant_target=Non
         terms["composition"] = ce + brier + .25 * huber
         loss = loss + terms["composition"]
     if dominant_target is not None and dominant_weight:
-        _validate_simplex(dominant_target)
+        if validate_targets:
+            _validate_simplex(dominant_target)
         if dominant_target.shape != prediction.shape:
             raise ValueError("dominant target shape differs")
         terms["dominant"] = -(dominant_target * aux["dominant"].clamp_min(1e-7).log()).sum(1)
         loss = loss + dominant_weight * terms["dominant"]
     if purity_target is not None and purity_weight:
-        if purity_target.shape != aux["purity"].shape or not torch.isfinite(purity_target).all() or ((purity_target < 0) | (purity_target > 1)).any():
+        if purity_target.shape != aux["purity"].shape or (validate_targets and (
+                not torch.isfinite(purity_target).all() or ((purity_target < 0) | (purity_target > 1)).any())):
             raise ValueError("finite B purity probabilities required")
         terms["purity"] = F.binary_cross_entropy(aux["purity"].clamp(1e-7, 1 - 1e-7), purity_target, reduction="none")
         loss = loss + purity_weight * terms["purity"]
