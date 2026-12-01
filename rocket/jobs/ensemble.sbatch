@@ -27,7 +27,11 @@ source rocket/jobs/ensemble_settings.sh
 SEED=${SEEDS[$SLURM_ARRAY_TASK_ID]}
 RUN=$P/runs/$ENSEMBLE/member_$(printf %02d "$SLURM_ARRAY_TASK_ID")_seed$SEED
 RESUME=""
-if [ -f "$RUN/last.pt" ]; then RESUME="--resume"; fi
+if [ -f "$RUN/last.pt" ]; then
+    RESUME="--resume"
+elif [ -d "$RUN" ]; then  # the job died before its first checkpoint: nothing to continue; keep the leftovers aside and start again
+    mv "$RUN" "$(dirname "$RUN")/unstarted_$(basename "$RUN")_$(date +%Y%m%dT%H%M%S)"
+fi
 echo "job ${SLURM_ARRAY_JOB_ID}_$SLURM_ARRAY_TASK_ID on $(hostname) at $(date -Is), code $(cat VERSION 2>/dev/null || git rev-parse HEAD 2>/dev/null || echo "train.py $(sha256sum rocket/train.py | cut -c1-12)")"
 echo "member $SLURM_ARRAY_TASK_ID, seed $SEED, folder $RUN $RESUME"
 nvidia-smi --query-gpu=name,memory.total --format=csv

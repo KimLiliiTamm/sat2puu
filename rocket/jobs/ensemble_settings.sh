@@ -15,4 +15,18 @@ COVERAGE=${COVERAGE:-$P/users/osvaldni/cell_coverage_2026-12-01}
 INPUTS=${INPUTS:---compact-inputs --cells-dir $COVERAGE --cell-coverage}
 ROSTER=${ROSTER:-$P/users/miamelan/prepared/national_release_vB6GKJlB/package/provenance/training_roster.parquet}
 CACHE=${CACHE:-$P/runs/cache}
+# --- the final evaluation (rocket/jobs/final_eval.sbatch, protocol in docs/final_evaluation.md)
+MEMBERS=${MEMBERS:-4}
+# the evaluation reads the reserved stands only if validation is in this range (a check that training went as expected, set beforehand)
+GATE_ENSEMBLE_PP=${GATE_ENSEMBLE_PP:-15.0}
+GATE_MEMBER_PP=${GATE_MEMBER_PP:-15.3}
+# the correction: PENALTY is the primary false-pure penalty, the others are reported next to it
+PENALTY=${PENALTY:-1}
+PENALTIES_ALSO=${PENALTIES_ALSO:-0,0.5,2}
+# the stands kept out of every role for the comparison with Liis's models (the 1,696 held stands of docs/benchmark.md)
+BENCHMARK_IDS=${BENCHMARK_IDS:-$P/users/osvaldni/final_evaluation/benchmark_sr2_held_1696.txt}
+# the planner's cell tables (stand_id, x, y): give every stand its 5 km square for the intervals of the report
+CELLS_REFERENCE=${CELLS_REFERENCE:-$P/data/reference}
+# the gradient-boosting baselines, trained beforehand on the fit stands (rocket/xgb_baseline.py); one subfolder per baseline
+BASELINES=${BASELINES:-$P/users/osvaldni/final_evaluation/baselines}
 SEEDS=(42 137 271 314 577 691 823 947 1009 1117 1223 1301 1409 1511 1601 1709 1811 1901 2003 2111 2203 2309 2411 2503 2609 2707)

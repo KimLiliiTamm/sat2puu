@@ -5,7 +5,7 @@
 **Status:**
 - **Loader and checkpoint acceptance passed** on the final release (`national_release_vB6GKJlB`, manifest SHA-256 `54e67a6f202e8360322f414cc1fccb2e3c4a9fb0b47bad0ed005c4c559f29fab`). Mia verified the release.
 - Training on the A100 is bit-for-bit reproducible, and a mid-epoch cancel followed by `--resume` continues exactly.
-- **The comparison runs are done and the final ensemble is ready to launch** (1 December, Osvald): [The final ensemble](#the-final-ensemble). Results, choices and reasons are in the [experiment log](experiments.md).
+- **The comparison runs are done and the final run is ready to launch** (1 December, Osvald): [The final run](#the-final-run). Results, choices and reasons are in the [experiment log](experiments.md).
 - Since commit `9c10db88` the trainer reads a training cache and keeps the data on the GPU; see [Data path since the first run](#data-path-since-the-first-run). The measurements further down describe the first version.
 - **Calibration and test stay reserved.**
 
@@ -20,7 +20,9 @@
 | [`rocket/fake_tiles.py`](../rocket/fake_tiles.py) | Synthetic tiles and a national-style roster, for tests without real data |
 | [`rocket/predict.py`](../rocket/predict.py) | Validation predictions and metrics of finished runs, alone and averaged as an ensemble |
 | [`rocket/cell_coverage.py`](../rocket/cell_coverage.py) | Share of every 20 m cell inside its stand polygon (the per-cell input of the current models) |
-| [`rocket/jobs/`](../rocket/jobs/) | Slurm jobs: `gpu_check` (GPU), `check_tiles` (CPU), `train` (GPU), `ensemble` (GPU array, settings in `ensemble_settings.sh`, checks in `ensemble_check.sh`), `predict` (GPU) |
+| [`rocket/final_eval.py`](../rocket/final_eval.py) | The final evaluation: stand sets, validation gate, correction fitted on calibration, the one scoring of test and the other held-out sets, the report |
+| [`rocket/stand_features.py`](../rocket/stand_features.py), [`rocket/xgb_baseline.py`](../rocket/xgb_baseline.py) | The gradient-boosting baselines: per-stand features from the same inputs, Liis's recipe and our own |
+| [`rocket/jobs/`](../rocket/jobs/) | Slurm jobs: `gpu_check` (GPU), `check_tiles` (CPU), `train` (GPU), `ensemble` (GPU array), `predict` (GPU), `final_prepare` (CPU), `final_eval` (GPU); `final_run.sh` submits the whole final run, settings in `ensemble_settings.sh`, checks in `ensemble_check.sh` |
 
 Setup, flags and outputs are in the [Rocket guide](../rocket/README.md#training-on-rocket).
 
@@ -167,31 +169,34 @@ Anyone in the project group can follow a running job without any setup:
 - **The OnDemand web terminal disconnects after idle time.** This never affects submitted jobs, but rerun the session settings (`export UV_CACHE_DIR=...; umask 002`) in a new tab.
 - **GPU types:** `pegasus` has 4 × `a100-40g`. Alternatives are `a100-80g`, `h200-141g` and `b200-180g`. `tesla` (V100) is not supported by this torch build.
 
-## The final ensemble
+## The final run
 
-Settings: [`rocket/jobs/ensemble_settings.sh`](../rocket/jobs/ensemble_settings.sh). Width 384, one extra hidden layer per stage, compact inputs, cell coverage; every member stops eight epochs after the best epoch of its averaged weights and keeps that epoch. Members differ only in seed. Why these settings: [experiment log](experiments.md).
+One command trains the final ensemble and evaluates it. What the evaluation measures, and what has to be decided before it runs, is in [final evaluation](final_evaluation.md); the settings are in [`rocket/jobs/ensemble_settings.sh`](../rocket/jobs/ensemble_settings.sh): four members of width 384 with one extra hidden layer per stage, compact inputs and cell coverage, each stopping eight epochs after the best epoch of its averaged weights.
 
 From your code folder on Rocket, with the code at the current `main` and the environment set up as above:
 
 ```bash
-bash rocket/jobs/ensemble_check.sh 4                  # looks at files and asks Slurm; submits and computes nothing
-sbatch --array=0-3 rocket/jobs/ensemble.sbatch        # members 0 to 3, one A100-40g each
+bash rocket/jobs/final_run.sh
 ```
 
-- **Time and cost:** about 30 minutes per member (74 s per epoch, about 23 epochs), 24 GiB of GPU memory, about €0.27 per member.
-- **Following it:** `squeue -u $USER`; logs in `runs/slurm_logs/sat2puu-member-<job>_<member>.out`; run folders `runs/ensemble_2026-12_w384/member_NN_seedS/`.
-- **If a member fails or runs out of time,** submit it again (`--array=<its number>`): it continues from its last checkpoint. A member that has finished exits within a minute.
-- **More members later:** another range, for example `--array=4-7`.
+It first checks everything it needs (code, environment, roster, caches, coverage tables, baselines, the benchmark list, and whether Slurm accepts the jobs) and submits nothing if a check fails. Then it submits three things:
 
-When all have finished, score them alone and averaged (about a minute on a GPU):
+- **The members:** one GPU job each (A100-40g), about 30 minutes and €0.27 per member (74 s per epoch, about 23 epochs, 24 GiB of GPU memory). Folders `runs/ensemble_2026-12_w384/member_NN_seedS/`, logs `runs/slurm_logs/sat2puu-member-<job>_<member>.out`.
+- **A CPU job** that prepares the inputs of the evaluation stands while the members train (about 45 minutes).
+- **The evaluation,** which starts when every member has finished and runs for about 15 minutes: validation and its gate, the correction fitted on the calibration stands, the one scoring of the test stands, the benchmark and the two other held-out sets, the baselines, the report. Log `runs/slurm_logs/sat2puu-final-<job>.out`.
 
-```bash
-sbatch rocket/jobs/predict.sbatch /gpfs/helios/projects/sat2puu/runs/ensemble_2026-12_w384 4
-```
+Results are in `runs/ensemble_2026-12_w384/final/`: `final_metrics.json` (every number of the report), `calibration.json` (the frozen correction), and per stand set `predictions.npz` with every member's and the ensemble's shares.
 
-This writes `runs/ensemble_2026-12_w384/validation_4/metrics.json` and `predictions.npz` (every member, and the average of the first 1, 2, 3 and 4), and refuses to run if a member is missing or unfinished. A single width-384 run scored 15.04 pp on validation; four averaged should land near 14.7 (an estimate from the size study at width 192, not yet measured). Calibration and test stands are not read by any of these jobs.
+If something goes wrong:
 
-The launcher was run end to end on 1 December with two members of one epoch each (jobs 4193863–4193865, `runs/launcher_test_2026-12-01`): check, training, a second submission that found the members finished, and scoring.
+- **A member fails or runs out of time:** the evaluation is cancelled. Run `bash rocket/jobs/final_run.sh` again: finished members exit within a minute and the failed one continues from its last checkpoint.
+- **The evaluation is interrupted:** `sbatch rocket/jobs/final_eval.sbatch` continues where it stopped. No stand set is scored twice.
+- **The gate does not pass** (validation worse than expected): the reserved stands are not read and the log says so. Stop there and look at the members' validation curves; do not change the limits.
+- **Run the script twice by accident:** it refuses while jobs of the final run are queued or running, and when the run is complete.
+
+The reserved stands are read once. Everything can be rehearsed without them: `sbatch rocket/jobs/final_eval.sbatch rehearsal` runs the same steps on validation stands only and writes to `rehearsal/` next to `final/`; it was run on 1 December with two finished models (job 4197380): on the half standing in for the test stands the two-model ensemble scored 15.72 pp, 15.39 after the correction fitted on the other half.
+
+More members later: `sbatch --array=4-7 rocket/jobs/ensemble.sbatch` trains them; scoring a larger ensemble on validation is `sbatch rocket/jobs/predict.sbatch /gpfs/helios/projects/sat2puu/runs/ensemble_2026-12_w384 8`. The final evaluation is for the four-member ensemble and is not repeated.
 
 ## Next steps
 

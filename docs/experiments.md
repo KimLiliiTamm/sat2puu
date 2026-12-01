@@ -32,7 +32,7 @@ These are what the next runs use. The final width, ensemble size and correction 
 - **Recipe as archived, with three fixes** (commit `bbd7a821`): class-balance weights scaled to mean 1 over the fit stands, scaled inputs clipped to ±8, and the old tables' strict-mixed false-pure metric logged. Reason: these were in the archived trainer and had been lost in the description of the recipe.
 - **Training cache and data on the GPU** (commit `9c10db88`). Reason: a run now takes 13–31 minutes instead of 48 and needs 3–8 GB of RAM instead of 36. The first run's best model scores 17.8567 pp through the new path against 17.8566 pp logged; repeat and stop/resume runs stay bit-identical. Inputs are stored as float16.
 - **Size-bucketed batches** (`--bucket-batches 50`). Reason: random batches are 74 % padding. At seed 137 the bucketed and the random-batch run end at 17.25 and 17.28 pp, and they agree in every stand-size class.
-- **Averaged weights** (`--ema-decay 0.9998`). Reason: validation error of the plain weights jumps by 0.3–0.5 pp between epochs; the averaged weights are smooth and end 0.2–0.3 pp below the best plain-weight epoch in every constant-rate run.
+- **Averaged weights** (`--ema-decay 0.9998`). Reason: validation error of the plain weights jumps by 0.3–0.5 pp between epochs; the averaged weights are smooth and end 0.2–0.3 pp below the best plain-weight epoch in every constant-rate run. What the average is: early in a run the trainer averages with a growing window (the weight of a step grows as the ninth power of its number), and the fixed decay of 0.9998 only takes over after step 49,990, about 24 epochs. The final recipe stops before that, so its kept model has about two thirds of its weight on the last tenth of the steps (the last one and a half epochs at the kept epoch) and nine tenths on the last fifth.
 - **Stop when the averaged weights stop improving and keep their best epoch** (`--stop-on-average`, commit `6c12aaaa`). Reason: wider models reach their best error earlier (width 256 at epoch 26, width 120 at epoch 53) and then drift up by 0.2–0.3 pp, so a fixed 60 epochs is unfair to them. The averaged curve is smooth, so choosing its best epoch on validation costs little.
 - **A per-cell input from the polygon** (`--cells-dir`, commit `f067ced8`): every cell tells the model whether it lies wholly inside the polygon, and edge cells are pooled with a learned weight. At width 120 it lowers the error from 16.18 to 15.75 pp (seed 42) and from 16.19 to 15.76 (seed 137). It changes the model's inputs: predicting a stand needs its polygon.
 - **Cell coverage instead of the yes/no flag** (`--cell-coverage`, commit `0b1eddaf`): the share of each 20 m cell that lies inside the polygon (edge cells average 0.78), computed by `rocket/cell_coverage.py`; partly covered cells are pooled with a weight that falls with the uncovered share. On four seeds it beats the flag by 0.07–0.15 pp (0.11 on average), mostly in stands of 6–25 cells. It needs the polygon at prediction time, as the flag does.
@@ -169,7 +169,50 @@ Plan with decision rules written before the runs finished: Osvald's local `repor
 - **Several runs on one large card** only pay with NVIDIA MPS started inside the job, and only for small models (two deeper runs of width 384 and 512 at once took as long as one after the other): five runs at once took 33–37 s per epoch each with the old step (1.6 times the throughput of one run alone, about €0.19 per run). Without MPS the processes take turns and four at once took 65 s per epoch each. Each process holds its own copy of the data on the card (about 24 GiB), so five fit on an H200.
 - **Scoring belongs on a GPU:** one job that loads the data once scores six finished runs in a minute (2–6 s per model); on eight CPU cores a wide model takes two minutes.
 - `sbatch` wants the GPU type named: `--gres=gpu:a100-40g:1`, `gpu:h200-141g:1`, `gpu:b200-180g:1`.
-- All runs of 1 December together cost about €16.
+- All runs of 1 December together cost about €17.
+
+## A clean look before the final run
+
+On the evening of 1 December seven independent reviewers went through the whole pipeline (labels and split, imagery and extraction, inputs and architecture, loss and model selection, the trainer, the evaluation design, the standing assumptions), each challenged by a second reviewer. Their full findings are in Osvald's local `reports/clean_look_2026-12-01/`.
+
+**Checked and found sound:** the conversion from digital numbers to reflectance; the training cache against the raw cell files (every cell and observation of one tile rebuilt exactly); the 20 m cell grid against the Sentinel-2 grid; the scaler, priors and class weights (fit stands only); every fit stand appears once per epoch; padding and masked dates do not leak into the pooled values; the order of the coverage tables; label construction and the species mapping; the split counts against the policy; no remaining dead inputs; the correction reaches the same optimum from four starting points.
+
+**Validation is easier than the test will be.** Stands that earlier work had used could be assigned to fit or validation, but not to calibration or test. They are 22.7 % of validation, and they are larger and purer. Every validation number in this log therefore runs about 0.75 pp below what the same model scores on stands like the test stands. Rankings and differences between settings are the same on both.
+
+| | All validation | Stands like the test stands | Stands used in earlier work |
+|---|---:|---:|---:|
+| Final recipe, one model | 15.04 | 15.79 | 12.51 |
+| The same, after the correction (penalty 1) | 14.74 | 15.47 | 12.26 |
+| Width 192 deeper, two seeds averaged | 14.99 | 15.73 | 12.49 |
+| Size study (width 192, flag), one seed | 15.60 | 16.38 | 12.94 |
+| Size study, four seeds | 15.26 | 16.00 | 12.72 |
+
+The forecast for four members of the final recipe on the test stands is about 15.4 pp, and about 15.1 after the correction ([final evaluation](final_evaluation.md)).
+
+**A decaying learning rate does not help the final recipe** (`runs/2026-12-01_b9_*`, seed 42). The final model starts to get worse after epoch 14, so two runs with a cosine decay were tried:
+
+| Learning rate | Best epoch | Share error |
+|---|---:|---:|
+| Constant (the recipe) | 15 | 15.05 |
+| Cosine to zero over 16 epochs | 11 | 15.07 |
+| Cosine to zero over 24 epochs | 13 | 15.01 |
+
+All within the seed noise of about 0.03 pp. The averaged weights already give what a decay would.
+
+**Gradient-boosting baselines on the same fit stands** (`rocket/stand_features.py`, `rocket/xgb_baseline.py`; validation, all stands):
+
+| Model | Share error | Dominant species correct | False-pure |
+|---|---:|---:|---:|
+| The fit-set average for every stand | 56.9 | | |
+| XGBoost, Liis's recipe (Sentinel-2 part) | 24.33 | 79.8 % | 1.2 % |
+| XGBoost, our own (best of four settings) | 19.87 | 81.6 % | 4.8 % |
+| The network, final recipe, one model | 15.04 | 87.3 % | 2.6 % |
+
+- Liis's recipe here means her features that come from Sentinel-2 (per stand and ten-day window the mean of ten bands and four indices, and her seasonal signature features) with her model settings (seven regressors, 400 trees, depth 6). Her lidar-height and soil features are not available for the national stands.
+- Our own version adds statistics over a stand's dates and between its cells and the cell coverage. Of the settings tried, one model trained on the shares through a softmax (depth 8) was best; seven independent regressors reached 22.4 pp. It stopped at its cap of 3,000 rounds, so a little more is possible.
+- Both baselines go through the final evaluation on the same stands as the network, each with its own correction.
+
+**Stated as limits, not changed:** what the scene classification calls clear still contains some haze and cloud edge (no effect on the error was measurable in two tiles after controls); the network cannot tell the satellite and orbit of an image; each tile's calendar of dates identifies the tile, so the network can learn regional habits although no coordinates enter; attention over dates has not been retried at this data size; the label-age effect (stands inventoried in 2022 score worse than those of 2025, mostly in the older stages) is reported by stage and year, not removed.
 
 ## What the first run's errors look like
 
@@ -200,12 +243,13 @@ A per-stand confidence is also feasible: an expected-error estimate from the mod
 
 ## Open decisions and next steps
 
-1. The final ensemble uses width 384 with one extra hidden layer per stage, compact inputs and cell coverage (width chosen by Osvald on 1 December from the tables above). It is ready to launch: [Training on Rocket, the final ensemble](rocket_training.md#the-final-ensemble).
-2. Ensemble size is a team decision. The size study (width 192, without the extra layers) gives 0.15 pp for going from two to four members and 0.07 pp for four to eight; members can be added later without retraining the first ones.
-3. Then, on the final ensemble: the correction fitted on the calibration stands with a false-pure budget chosen by the team, and one scoring on the test stands.
+1. The final run is one command and is ready: four members of width 384 with one extra hidden layer per stage, then the evaluation ([Training on Rocket, the final run](rocket_training.md#the-final-run)). What it measures and how the numbers are to be read is fixed in [final evaluation](final_evaluation.md), written before any reserved stand was read.
+2. Ensemble size four was chosen by Osvald: eight would be about 0.07 pp better in the size study. Members can be added later without retraining the first ones.
+3. The correction's primary penalty (1) is a team decision that has to be made before the run, not after: the table in [final evaluation](final_evaluation.md) shows what each value costs.
 
 ## Caveats
 
-- Validation chose the epoch in the first run and has been used for every comparison above, so these numbers are somewhat optimistic. The test stands give the unbiased figure once, at the end.
+- Validation has been used for every comparison above, and it is an easier set of stands than the test (see "A clean look before the final run"). The test stands give the unbiased figure once, at the end.
+- The model is for stands of at least 0.25 ha in stages L, K, V and Y with a 2022–2025 inventory, seen in 2025 imagery. It has not been tested on another year, and a county left out of training scores about 0.6 pp worse.
 - The old ensemble was trained on about 30,000 stands with at most 49 inside cells and 17 dates; the comparison is between the products as trained, not between architectures.
 - Most single-model comparisons rest on one or two seeds per setting; eight seeds at width 192 differ by at most 0.05 pp.

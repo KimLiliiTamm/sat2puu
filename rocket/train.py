@@ -1004,7 +1004,7 @@ def main(argv=None):
                       "class balance: tie-split fit-set dominant counts, sqrt(median/count) clipped 0.5-3, then "
                       "scaled so the per-stand weight has mean 1 over the fit stands",
                       "half-L1 in the objective is a fraction (0-1)",
-                      "patience 10 with epoch cap 40 (archive: 20 and 128 at about 240 steps per epoch)",
+                      f"patience {args.patience} with epoch cap {args.max_epochs} (archive: 20 and 128 at about 240 steps per epoch)",
                       "scaled inputs clipped to +-8",
                       "strict_mixed_false_pure_rate is the old tables' metric; false_pure_rate_mixed is a "
                       "purity-head diagnostic and not comparable"],
@@ -1012,6 +1012,8 @@ def main(argv=None):
                       ("inputs stored as float16 in the training cache", True),
                       (f"batches bucketed by cell count in chunks of {args.bucket_batches}", bool(args.bucket_batches)),
                       ("cosine learning-rate decay", args.lr_schedule == "cosine"),
+                      (f"averaged weights: growing-window average, decay capped at {args.ema_decay}", bool(args.ema_decay)),
+                      ("stops on the averaged weights and keeps their best epoch", args.stop_on_average),
                       (f"hidden width {args.hidden}", args.hidden != 48),
                       (f"extra hidden layers {args.extra_layers} (observation, cell, stand)", args.extra_layers != "0,0,0"),
                       ("inside-cell flag as a model input with learned edge-cell weight", cell_input is True),
