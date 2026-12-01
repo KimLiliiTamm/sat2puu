@@ -104,7 +104,7 @@ The verifier reads files in 1 MiB blocks, checks the roster one line at a time, 
 
 | File | What it does |
 |---|---|
-| `train.py` | Selects stands, fits the train-only scaler, trains, validates each epoch, keeps `best.pt` and `last.pt`, resumes exactly after an interruption |
+| `train.py` | Selects stands, builds or reuses the training cache, fits the train-only scaler, trains, validates each epoch, keeps `best.pt` and `last.pt`, resumes exactly after an interruption |
 | `check_tiles.py` | Read-only check of packed tiles: checksums, shapes, calendar dates, roster-to-shard links, NaN versus mask, padding, shares |
 | `gpu_check.py` | torch/CUDA/GPU info, model on the GPU against CPU, synthetic worst-case speed and memory |
 | `fake_tiles.py` | Small synthetic tiles in the same layout, for tests without real data |
@@ -140,12 +140,22 @@ Training reads the **national training roster** (`--roster training_roster.parqu
 - **Stages** default to L/K/V/Y (`--stage-column`, `--allowed-stages`), which is already implied by `eligible`. `--exclude-ids` drops listed stand IDs. `--tiles` restricts to some tiles.
 - **Per-tile `pilot_roster.parquet` files** have no assigned roles. Without `--roster` they are accepted only with `--allow-pilot-roster` plus `--protected-column`, for synthetic test data. Filtering on Liis flags alone would not protect the national calibration and test sets.
 
+### Data path
+
+The shards hold one padded row per stand, so reading them stand by stand took about 8 minutes per run. `train.py` now does that once:
+
+- **Training cache.** The first run on a set of stands writes their own cells as flat float16 arrays per tile (`x_<tile>.npy`, `mask_<tile>.npy`, `stands.npz`) under `--cache-root` (default: `cache/` next to the run folders, so `runs/cache/<key>/` on Rocket). The key covers the roster file, the stand list and the shard rows read. Build it on a CPU job with `--prepare-only` before starting several GPU jobs, otherwise each of them builds its own copy first.
+- **Data on the GPU.** A run loads the cache onto the GPU (about 19 GB for the national fit and validation stands) and cuts every batch there, so the job needs little RAM and no CPU batching.
+- **float16.** Stored reflectance is rounded by at most 0.024 % of its value (about one raw digital number at reflectance 0.4). Predictions for new stands must go through the same rounding, or accept that difference.
+- **`--bucket-batches N`** (off by default) sorts stands by cell count within shuffled chunks of N batches. With random batches three quarters of every batch is padding; with N = 50 about a tenth is.
+
 ### Recipe
 
 The defaults follow the historical mean48 recipe:
 - AdamW: LR 1e-3 constant, weight decay 1e-3, grad clip 1.0, batch 128, float32.
 - Per-stand loss: `composition + 0.25·class_balance·dominant + 0.1·purity`, with the class balance scaled to mean 1 over the fit stands.
 - Model selection: the objective `half-L1 + 0.1·(1 − dominant fixed-7 macro-F1)` on validation, with an epoch cap of 40 and patience 10.
+- Optional, off by default: `--lr-schedule cosine` (one cosine from `--lr` to zero over `--max-epochs`; pass `--patience` equal to `--max-epochs`) and `--ema-decay D` (a running average of the weights, validated every epoch as `validation_average`; training and `best.pt` are unaffected).
 
 The scaler uses mean and std over the fit stands' `mask=True` observations. Constant channels (the four finite fractions) get scale 1, and scaled values are clipped to ±8. It is stored in every checkpoint and in `scaler.json`.
 
@@ -162,6 +172,7 @@ How the recipe was checked against the archive is listed in each run's `run_hist
 | `metrics.jsonl` | Training-loss windows and one validation record per epoch. After a resume, re-done steps appear twice; the last record wins. |
 | `run_history.json` | One record per session: code version, data checksums, GPU, timings, peak memory |
 | `last.pt`, `best.pt` | Model, optimizer, progress, RNG, scaler, priors and config |
+| `best_average.pt` | Only with `--ema-decay`: the best epoch of the averaged weights, stored as `model` |
 
 ### Restart test
 

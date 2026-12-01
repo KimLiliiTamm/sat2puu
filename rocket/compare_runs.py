@@ -17,7 +17,8 @@ import torch
 
 def epoch_metrics(run):
     rows = [json.loads(line) for line in (run / "metrics.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
-    by_epoch = {row["epoch"]: row["validation"] for row in rows if row["type"] == "epoch"}  # last write wins
+    by_epoch = {row["epoch"]: (row["validation"], row.get("validation_average"))
+                for row in rows if row["type"] == "epoch"}  # last write wins
     return [by_epoch[e] for e in sorted(by_epoch)]
 
 
@@ -35,12 +36,17 @@ def main(argv=None):
     print(f"{args.checkpoint}: {a_dir.name} at {a['progress']['epoch']}/{a['progress']['global_step']}, "
           f"{b_dir.name} at {b['progress']['epoch']}/{b['progress']['global_step']} (epoch/global step)")
     print(f"model weights identical: {identical}; largest difference {largest:.3g}")
+    if "average" in a or "average" in b:  # runs with --ema-decay also keep averaged weights
+        same_average = a.keys() >= {"average"} and b.keys() >= {"average"} \
+            and all(torch.equal(a["average"][k], b["average"][k]) for k in a["average"])
+        print(f"averaged weights identical: {same_average}")
+        identical = identical and same_average
     ma, mb = epoch_metrics(a_dir), epoch_metrics(b_dir)
     same = ma == mb
     print(f"per-epoch validation metrics identical: {same} ({len(ma)} vs {len(mb)} epochs)")
     if not same:
         for epoch, (x, y) in enumerate(zip(ma, mb)):
-            print(f"  epoch {epoch}: objective {x['objective']:.6f} vs {y['objective']:.6f}")
+            print(f"  epoch {epoch}: objective {x[0]['objective']:.6f} vs {y[0]['objective']:.6f}")
     return 0 if identical and same else 1
 
 

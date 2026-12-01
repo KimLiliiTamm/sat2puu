@@ -28,6 +28,13 @@ The scaler is fitted here: per-channel mean/std over mask=True observations of t
 each valid cell-date observation weighted equally, scale 1 for constant channels; scaled values
 are clipped to +-8 (archive). It is saved in every checkpoint together with the channel order.
 
+Data path: the first run on a set of stands reads their cells from the shards once and writes a
+training cache (flat float16 arrays per tile; --cache-root, or --prepare-only on a CPU job).
+Every run then loads the cache onto the GPU and cuts batches there by one gather. Optional,
+all off by default: --bucket-batches (stands of similar size share a batch, about 3.5x less
+padding), --lr-schedule cosine, --ema-decay (a running average of the weights, validated
+alongside the trained weights).
+
 Run from the repository root, e.g.
 
     .venv/bin/python rocket/train.py --roster /path/to/training_roster.parquet --tiles 34VEL \
@@ -40,6 +47,7 @@ import hashlib
 import json
 import os
 import platform
+import shutil
 import socket
 import sys
 import time
@@ -60,7 +68,7 @@ from sat2puu.model import (FEATURE_NAMES, SPECIES, OpticalCompositionModel,  # n
 SHARE_COLUMNS = [f"share_{s}" for s in SPECIES]
 TRAIN_ROLES = ("fit", "validation")
 HELD_ROLES = ("calibration", "test")
-CHECKPOINT_FORMAT = "sat2puu-rocket-train-v1"
+CHECKPOINT_FORMAT = "sat2puu-rocket-train-v2"
 
 
 # ----------------------------------------------------------------------------- small helpers
@@ -319,101 +327,207 @@ def select_stands(roster, args):
     return selected.reset_index(drop=True), ledger
 
 
-# ----------------------------------------------------------------------------- data in memory
+# ----------------------------------------------------------------------------- training cache
 
-class StandStore:
-    """Per-stand arrays trimmed to the stand's own cells; scaled in place after the scaler fit."""
+CACHE_FORMAT = "sat2puu-train-cache-v1"
 
-    def __init__(self, x, mask, dates, y, ids, tiles):
-        self.x, self.mask, self.dates = x, mask, dates
-        self.y = y
-        self.ids, self.tiles = ids, tiles
+
+def cache_folder(args, selected, sources):
+    """One cache per roster file, stand list and shard rows read, under --cache-root (default: next to the run folder)."""
+    root = Path(args.cache_root) if args.cache_root else Path(args.run_dir).resolve().parent / "cache"
+    source = sources.get("roster_sha256") or json.dumps(sources, sort_keys=True)
+    rows = selected.assign(stand_id=selected["stand_id"].astype(str)).sort_values("stand_id")
+    files = [rows[column].map(os.path.abspath) for column in PATH_COLUMNS]  # no file system access
+    stands = "\n".join(f"{s}\t{x}\t{m}\t{d}\t{int(r)}\t{int(c)}" for s, x, m, d, r, c in zip(
+        rows["stand_id"], *files, rows["optical_row"], rows["optical_cell_count"]))
+    return root / hashlib.sha256(f"{CACHE_FORMAT}\n{source}\n{stands}".encode()).hexdigest()[:16]
+
+
+def build_cache(selected, folder):
+    """Read each selected stand's own cells once from the shards and write them as flat per-tile arrays.
+
+    x_<tile>.npy float16 [cells, T, 18] (0 where invalid), mask_<tile>.npy bool [cells, T], and
+    stands.npz with one row per stand in the same order. float16 rounds reflectance by at most
+    0.024 % of its value (about 1 raw digital number at reflectance 0.4); later runs read these
+    files instead of 300k slices of the shards.
+    """
+    rows = selected.loc[selected.sort_values(["tile", "x_path", "optical_row"]).index]
+    temporary = folder.with_name(f"{folder.name}.tmp-{socket.gethostname()}-{os.getpid()}")
+    temporary.mkdir(parents=True)
+    try:
+        write_cache_files(rows, temporary)
+    except BaseException:  # leave no half-written cache behind
+        shutil.rmtree(temporary, ignore_errors=True)
+        raise
+    try:
+        os.rename(temporary, folder)
+    except OSError:  # another job finished the same cache first
+        shutil.rmtree(temporary)
+
+
+def write_cache_files(rows, temporary):
+    ids, tiles, counts, slots, dates_list, tile_cells = [], [], [], [], [], {}
+    no_observation = 0
+    for tile, tile_rows in rows.groupby("tile", sort=False):
+        first = np.load(tile_rows["x_path"].iloc[0], mmap_mode="r")
+        tile_slots = first.shape[2]
+        total = int(tile_rows["optical_cell_count"].sum())
+        x_out = np.lib.format.open_memmap(temporary / f"x_{tile}.npy", mode="w+", dtype=np.float16, shape=(total, tile_slots, 18))
+        mask_out = np.lib.format.open_memmap(temporary / f"mask_{tile}.npy", mode="w+", dtype=np.bool_, shape=(total, tile_slots))
+        position = 0
+        for x_path, part in tile_rows.groupby("x_path", sort=False):
+            mask_path, dates_path = part["mask_path"].iloc[0], part["dates_path"].iloc[0]
+            if part["mask_path"].nunique() != 1 or part["dates_path"].nunique() != 1:
+                raise SystemExit(f"Inconsistent mask/dates paths for {x_path}")
+            x = np.load(x_path, mmap_mode="r")
+            mask = np.load(mask_path, mmap_mode="r")
+            dates = np.load(dates_path, mmap_mode="r")
+            if x.dtype != np.float32 or mask.dtype != np.bool_ or x.shape[:3] != mask.shape or x.shape[-1] != 18 \
+                    or dates.shape != x.shape[:1] + x.shape[2:3] or x.shape[2] != tile_slots:
+                raise SystemExit(f"Unexpected array layout in {x_path}")
+            for r, cells, stand_id in zip(part["optical_row"].to_numpy(), part["optical_cell_count"].to_numpy(),
+                                          part["stand_id"].to_numpy()):
+                r, cells = int(r), int(cells)
+                if not 0 <= r < len(x) or not 1 <= cells <= x.shape[1]:
+                    raise SystemExit(f"Bad optical reference for stand {stand_id} in {x_path}")
+                if mask[r, cells:].any():
+                    raise SystemExit(f"Stand {stand_id}: valid observations beyond optical_cell_count")
+                stand_x = np.array(x[r, :cells], dtype=np.float32)
+                stand_mask = np.array(mask[r, :cells], dtype=bool)
+                stand_dates = np.array(dates[r], dtype=np.float32)
+                if not stand_mask.any():
+                    no_observation += 1
+                    continue
+                validate_inputs(stand_x[None], stand_mask[None], stand_dates[None])
+                x_out[position:position + cells] = np.where(stand_mask[..., None], stand_x, 0)
+                mask_out[position:position + cells] = stand_mask
+                position += cells
+                ids.append(str(stand_id))
+                tiles.append(str(tile))
+                counts.append(cells)
+                slots.append(tile_slots)
+                dates_list.append(stand_dates)
+        x_out.flush()
+        mask_out.flush()
+        del x_out, mask_out
+        if position:
+            tile_cells[str(tile)] = position  # rows beyond this stay unused (stands without any valid observation)
+        else:
+            (temporary / f"x_{tile}.npy").unlink()
+            (temporary / f"mask_{tile}.npy").unlink()
+    if not ids:
+        raise SystemExit(f"None of the {len(rows):,} selected stands has a valid observation; no cache written")
+    most = max(slots)
+    dates_out = np.full((len(ids), most), np.nan, dtype=np.float32)
+    for i, stand_dates in enumerate(dates_list):
+        dates_out[i, :len(stand_dates)] = stand_dates
+    np.savez(temporary / "stands.npz", stand_id=np.array(ids), tile=np.array(tiles), count=np.array(counts, dtype=np.int64),
+             slots=np.array(slots, dtype=np.int64), dates=dates_out)
+    write_json(temporary / "cache.json", {"format": CACHE_FORMAT, "created": now(), "stands": len(ids), "cells": int(sum(counts)),
+                                           "date_slots": int(most), "tile_cells": tile_cells, "no_valid_observation": no_observation,
+                                           "feature_names": list(FEATURE_NAMES), "storage": "float16, 0 where invalid"})
+
+
+class StandData:
+    """Every selected stand on one device: flat cell arrays, per-stand offsets, and batches by one gather."""
+
+    def __init__(self, folder, selected, device):
+        info = json.loads((folder / "cache.json").read_text(encoding="utf-8"))
+        if info["format"] != CACHE_FORMAT or tuple(info["feature_names"]) != tuple(FEATURE_NAMES):
+            raise SystemExit(f"Unexpected cache in {folder}")
+        table = np.load(folder / "stands.npz")
+        self.ids, self.tiles = table["stand_id"], table["tile"]
+        self.kept = selected.assign(stand_id=selected["stand_id"].astype(str)).set_index("stand_id").loc[self.ids].reset_index()
+        self.no_observation = info["no_valid_observation"]
+        if len(self.kept) + self.no_observation != len(selected):
+            raise SystemExit(f"Cache {folder} does not match the selected stands")
+        y = self.kept[SHARE_COLUMNS].to_numpy(dtype=np.float64)
+        self.y_numpy = (y / y.sum(axis=1, keepdims=True)).astype(np.float32)
+        self.count_numpy = table["count"]
+        cells, most = info["cells"], info["date_slots"]
+        self.device = device
+        # One extra, empty cell at the end: padded positions of a batch point to it.
+        self.x = torch.zeros((cells + 1, most, 18), dtype=torch.float16, device=device)
+        self.mask = torch.zeros((cells + 1, most), dtype=torch.bool, device=device)
+        position = 0
+        for tile, tile_cells in info["tile_cells"].items():
+            tile_x = np.load(folder / f"x_{tile}.npy", mmap_mode="r")
+            tile_mask = np.load(folder / f"mask_{tile}.npy", mmap_mode="r")
+            self.x[position:position + tile_cells, :tile_x.shape[1]] = torch.from_numpy(np.array(tile_x[:tile_cells])).to(device)
+            self.mask[position:position + tile_cells, :tile_x.shape[1]] = torch.from_numpy(np.array(tile_mask[:tile_cells])).to(device)
+            position += tile_cells
+        if position != cells:
+            raise SystemExit(f"Cache {folder} holds {position} cells, expected {cells}")
+        self.empty = cells
+        self.count = torch.from_numpy(self.count_numpy).to(device)
+        self.offset = torch.cumsum(self.count, 0) - self.count
+        self.slots = torch.from_numpy(table["slots"]).to(device)
+        self.dates = torch.from_numpy(table["dates"]).to(device)
+        self.y = torch.from_numpy(self.y_numpy).to(device)
+        self.mean = self.scale = self.clip = None  # set by use_scaler
 
     def __len__(self):
-        return len(self.x)
+        return len(self.ids)
+
+    def fit_scaler(self, fit_index):
+        """Moments over observed fit cell-dates only (equal weight per observation)."""
+        is_fit = torch.zeros(len(self), dtype=torch.bool, device=self.device)
+        is_fit[torch.as_tensor(fit_index, device=self.device)] = True
+        cell_is_fit = torch.repeat_interleave(is_fit, self.count)
+        total = torch.zeros(18, dtype=torch.float64, device=self.device)
+        squares = torch.zeros(18, dtype=torch.float64, device=self.device)
+        count = 0
+        for start in range(0, self.empty, 100_000):
+            stop = min(start + 100_000, self.empty)
+            observed = self.mask[start:stop] & cell_is_fit[start:stop, None]
+            values = self.x[start:stop].double() * observed[..., None]
+            total += values.sum((0, 1))
+            squares += (values * values).sum((0, 1))
+            count += int(observed.sum())
+        if count == 0:
+            raise SystemExit("No valid observations among the fit stands")
+        mean = (total / count).cpu().numpy()
+        std = np.sqrt(np.maximum((squares / count).cpu().numpy() - mean ** 2, 0))
+        scale = np.where(std < 1e-6, 1.0, std)
+        return {"feature_names": list(FEATURE_NAMES), "mean": mean.tolist(), "std": std.tolist(),
+                "scale": scale.tolist(), "observations": int(count), "clip": 8.0, "input_storage": "float16",
+                "constant_channels_scale_1": [FEATURE_NAMES[k] for k in np.flatnonzero(std < 1e-6)]}
+
+    def use_scaler(self, scaler):
+        self.mean = torch.tensor(scaler["mean"], dtype=torch.float32, device=self.device)
+        self.scale = torch.tensor(scaler["scale"], dtype=torch.float32, device=self.device)
+        self.clip = scaler["clip"]  # archive recipe: scaled values clipped to +-8
+
+    def batch(self, index):
+        """Scaled x, mask, dates and shares for these stands, padded to the largest stand among them."""
+        index = torch.as_tensor(index, device=self.device)
+        count = self.count[index]
+        cells, slots = int(count.max()), int(self.slots[index].max())
+        position = torch.arange(cells, device=self.device)
+        cell = torch.where(position[None] < count[:, None], self.offset[index][:, None] + position[None], self.empty)
+        mask = self.mask[cell, :slots]
+        scaled = ((self.x[cell, :slots].float() - self.mean) / self.scale).clamp(-self.clip, self.clip)
+        return torch.where(mask[..., None], scaled, 0), mask, self.dates[index, :slots], self.y[index]
 
 
-def load_store(selected):
-    """Read each selected stand's own cells from its shard files (memory-mapped, read-only)."""
-    xs, masks, dates_list, keep_rows = [], [], [], []
-    no_observation = 0
-    order = selected.sort_values(["x_path", "optical_row"]).index
-    for x_path, rows in selected.loc[order].groupby("x_path", sort=False):
-        mask_path, dates_path = rows["mask_path"].iloc[0], rows["dates_path"].iloc[0]
-        if rows["mask_path"].nunique() != 1 or rows["dates_path"].nunique() != 1:
-            raise SystemExit(f"Inconsistent mask/dates paths for {x_path}")
-        x = np.load(x_path, mmap_mode="r")
-        mask = np.load(mask_path, mmap_mode="r")
-        dates = np.load(dates_path, mmap_mode="r")
-        if x.dtype != np.float32 or mask.dtype != np.bool_ or x.shape[:3] != mask.shape or x.shape[-1] != 18 \
-                or dates.shape != x.shape[:1] + x.shape[2:3]:
-            raise SystemExit(f"Unexpected array layout in {x_path}")
-        for index, r, cells, stand_id in zip(rows.index, rows["optical_row"].to_numpy(),
-                                             rows["optical_cell_count"].to_numpy(), rows["stand_id"].to_numpy()):
-            r, cells = int(r), int(cells)
-            if not 0 <= r < len(x) or not 1 <= cells <= x.shape[1]:
-                raise SystemExit(f"Bad optical reference for stand {stand_id} in {x_path}")
-            if mask[r, cells:].any():
-                raise SystemExit(f"Stand {stand_id}: valid observations beyond optical_cell_count")
-            stand_x = np.array(x[r, :cells], dtype=np.float32)
-            stand_mask = np.array(mask[r, :cells], dtype=bool)
-            stand_dates = np.array(dates[r], dtype=np.float32)
-            if not stand_mask.any():
-                no_observation += 1
-                continue
-            validate_inputs(stand_x[None], stand_mask[None], stand_dates[None])
-            xs.append(stand_x)
-            masks.append(stand_mask)
-            dates_list.append(stand_dates)
-            keep_rows.append(index)
-    kept = selected.loc[keep_rows].reset_index(drop=True)
-    y = kept[SHARE_COLUMNS].to_numpy(dtype=np.float64)
-    y = (y / y.sum(axis=1, keepdims=True)).astype(np.float32)
-    store = StandStore(xs, masks, dates_list, y, kept["stand_id"].to_numpy(), kept["tile"].to_numpy())
-    return store, kept, no_observation
+def epoch_batches(fit_index, count, seed, epoch, batch_size, bucket_batches):
+    """The batches of one epoch, the same on every run and after a resume.
 
-
-def fit_scaler(store, fit_index):
-    """Moments over observed fit cell-dates only (equal weight per observation)."""
-    total, squares, count = np.zeros(18), np.zeros(18), 0
-    for i in fit_index:
-        observed = store.x[i][store.mask[i]].astype(np.float64)
-        total += observed.sum(axis=0)
-        squares += (observed * observed).sum(axis=0)
-        count += len(observed)
-    if count == 0:
-        raise SystemExit("No valid observations among the fit stands")
-    mean = total / count
-    std = np.sqrt(np.maximum(squares / count - mean ** 2, 0))
-    scale = np.where(std < 1e-6, 1.0, std)
-    return {"feature_names": list(FEATURE_NAMES), "mean": mean.tolist(), "std": std.tolist(),
-            "scale": scale.tolist(), "observations": int(count), "clip": 8.0,
-            "constant_channels_scale_1": [FEATURE_NAMES[k] for k in np.flatnonzero(std < 1e-6)]}
-
-
-def apply_scaler(store, scaler):
-    mean = np.asarray(scaler["mean"], dtype=np.float32)
-    scale = np.asarray(scaler["scale"], dtype=np.float32)
-    clip = scaler["clip"]  # archive recipe: scaled values clipped to +-8
-    for i in range(len(store)):
-        scaled = np.clip((store.x[i] - mean) / scale, -clip, clip)
-        store.x[i] = np.where(store.mask[i][..., None], scaled, 0).astype(np.float32)
-
-
-def collate(store, indices):
-    """Pad cells and dates to the batch maximum: mask False, x 0, dates NaN."""
-    cells = max(store.x[i].shape[0] for i in indices)
-    slots = max(store.x[i].shape[1] for i in indices)
-    x = np.zeros((len(indices), cells, slots, 18), dtype=np.float32)
-    mask = np.zeros((len(indices), cells, slots), dtype=bool)
-    dates = np.full((len(indices), slots), np.nan, dtype=np.float32)
-    for b, i in enumerate(indices):
-        p, t = store.x[i].shape[:2]
-        x[b, :p, :t] = store.x[i]
-        mask[b, :p, :t] = store.mask[i]
-        dates[b, :t] = store.dates[i]
-    return (torch.from_numpy(x), torch.from_numpy(mask), torch.from_numpy(dates),
-            torch.from_numpy(store.y[indices]))
+    bucket_batches = 0: a random permutation cut into batches (the archived recipe). Otherwise the
+    permutation is cut into chunks of that many batches, each chunk is sorted by cell count and cut
+    into batches, and the batches are shuffled: stands of similar size share a batch, so little of
+    it is padding, while every batch is still a random draw within its chunk.
+    """
+    rng = np.random.default_rng([seed, epoch])
+    order = rng.permutation(fit_index)
+    if not bucket_batches:
+        return [order[start:start + batch_size] for start in range(0, len(order), batch_size)]
+    batches = []
+    for start in range(0, len(order), batch_size * bucket_batches):
+        chunk = order[start:start + batch_size * bucket_batches]
+        chunk = chunk[np.argsort(count[chunk], kind="stable")]
+        batches.extend(chunk[i:i + batch_size] for i in range(0, len(chunk), batch_size))
+    return [batches[i] for i in rng.permutation(len(batches))]
 
 
 # ----------------------------------------------------------------------------- recipe pieces
@@ -479,22 +593,27 @@ def validation_metrics(y, composition, dominant, purity):
             "strict_mixed_stands": int(strict_mixed.sum())}
 
 
-def evaluate(model, store, indices, batch_size, device):
+def evaluate(model, data, batches):
+    """Validation metrics; `batches` is a fixed list of index arrays (sorted by size, so little padding)."""
     model.eval()
     outputs = {"composition": [], "dominant": [], "purity": []}
     with torch.inference_mode():
-        for start in range(0, len(indices), batch_size):
-            x, mask, dates, _ = collate(store, indices[start:start + batch_size])
-            composition, aux = model(x.to(device), mask.to(device), dates.to(device), return_aux=True)
+        for index in batches:
+            x, mask, dates, _ = data.batch(index)
+            composition, aux = model(x, mask, dates, return_aux=True)
             outputs["composition"].append(composition.float().cpu().numpy())
             outputs["dominant"].append(aux["dominant"].float().cpu().numpy())
             outputs["purity"].append(aux["purity"].float().cpu().numpy())
     model.train()
-    return validation_metrics(store.y[indices], *(np.concatenate(outputs[k]) for k in ("composition", "dominant", "purity")))
+    return validation_metrics(data.y_numpy[np.concatenate(batches)],
+                              *(np.concatenate(outputs[k]) for k in ("composition", "dominant", "purity")))
 
 
-def epoch_order(fit_index, seed, epoch):
-    return np.random.default_rng([seed, epoch]).permutation(fit_index)
+def learning_rate(args, global_step, total_steps):
+    """Constant (the archived recipe), or one cosine from --lr to zero over the whole run."""
+    if args.lr_schedule == "constant":
+        return args.lr
+    return 0.5 * args.lr * (1 + float(np.cos(np.pi * global_step / total_steps)))
 
 
 # ----------------------------------------------------------------------------- checkpoints
@@ -513,9 +632,11 @@ def set_rng_state(state):
         torch.cuda.set_rng_state_all(state["cuda"])
 
 
-def save_checkpoint(path, model, optimizer, progress, setup):
+def save_checkpoint(path, model, average, optimizer, progress, setup):
     payload = {"format": CHECKPOINT_FORMAT, "model": model.state_dict(), "optimizer": optimizer.state_dict(),
                "progress": progress, "rng": rng_state(), **setup}
+    if average is not None:
+        payload["average"] = average.state_dict()  # running average of the weights (--ema-decay)
     temporary = path.with_name(path.name + ".tmp")
     torch.save(payload, temporary)
     os.replace(temporary, path)
@@ -546,6 +667,9 @@ def parse_args(argv=None):
                            "fit/validation; the roster's validation/calibration/test rows are never loaded")
     data.add_argument("--technical-validation-fraction", type=float, default=0.1)
     data.add_argument("--max-stands", type=int, help="random subset after selection (tests only)")
+    data.add_argument("--cache-root", help="folder for the training cache of the selected stands "
+                      "(default: `cache` next to the run folder); built on first use, then reused")
+    data.add_argument("--prepare-only", action="store_true", help="build the training cache (a CPU job) and stop")
     run = parser.add_argument_group("run")
     run.add_argument("--run-dir", required=True)
     run.add_argument("--resume", action="store_true", help="continue from <run-dir>/last.pt")
@@ -558,8 +682,17 @@ def parse_args(argv=None):
     model.add_argument("--hidden", type=int, default=48)
     model.add_argument("--seed", type=int, default=42)
     model.add_argument("--batch-size", type=int, default=128)
+    model.add_argument("--bucket-batches", type=int, default=0,
+                       help="0: random batches (archived recipe). N: sort by cell count within shuffled chunks of N "
+                            "batches, so batches hold stands of similar size and little padding (50 is a good value)")
     model.add_argument("--eval-batch-size", type=int, default=128)
     model.add_argument("--lr", type=float, default=1e-3)
+    model.add_argument("--lr-schedule", choices=("constant", "cosine"), default="constant",
+                       help="cosine decays --lr to zero over --max-epochs; it needs --patience >= --max-epochs")
+    model.add_argument("--ema-decay", type=float, default=0.0,
+                       help="0: off. Otherwise also keep a running average of the weights with this decay per step, "
+                            "validate it every epoch (logged as validation_average) and keep its best as best_average.pt. "
+                            "Training, early stopping and best.pt are unaffected")
     model.add_argument("--weight-decay", type=float, default=1e-3)
     model.add_argument("--grad-clip", type=float, default=1.0)
     model.add_argument("--dominant-weight", type=float, default=0.25)
@@ -574,15 +707,31 @@ def main(argv=None):
     args = parse_args(argv)
     os.umask(0o002)
     started = time.perf_counter()
+    if args.lr_schedule == "cosine" and args.patience < args.max_epochs:
+        raise SystemExit("--lr-schedule cosine runs the whole schedule: pass --patience equal to --max-epochs")
+    if args.prepare_only:
+        roster, sources, _ = load_roster(args)
+        selected, _ = select_stands(roster, args)
+        folder = cache_folder(args, selected, sources)
+        if (folder / "cache.json").exists():
+            log(f"Training cache already exists: {folder}")
+        else:
+            log(f"Building the training cache for {len(selected):,} stands in {folder}")
+            build_cache(selected, folder)
+            log(f"Cache written in {time.perf_counter() - started:.0f} s")
+        return 0
+
     run_dir = Path(args.run_dir)
     last_path, best_path = run_dir / "last.pt", run_dir / "best.pt"
     if args.resume:
         if not last_path.exists():
             raise SystemExit(f"--resume given but {last_path} does not exist")
         saved_config = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
-        for key in ("tiles_root", "data_root", "tiles", "roster", "seed", "hidden", "batch_size", "lr", "weight_decay",
-                    "technical_split", "max_stands", "eligible_column", "stage_column", "allowed_stages",
-                    "protected_column", "allow_pilot_roster", "exclude_ids"):
+        for key in ("tiles_root", "data_root", "tiles", "roster", "seed", "hidden", "batch_size", "bucket_batches", "lr",
+                    "lr_schedule", "ema_decay", "max_epochs", "weight_decay", "grad_clip", "dominant_weight", "purity_weight",
+                    "technical_split", "max_stands",
+                    "eligible_column", "stage_column", "allowed_stages", "protected_column", "allow_pilot_roster",
+                    "exclude_ids"):
             if saved_config.get(key) != getattr(args, key):
                 raise SystemExit(f"--resume with a different {key}: {getattr(args, key)!r} vs saved {saved_config.get(key)!r}")
     else:
@@ -600,43 +749,52 @@ def main(argv=None):
         torch.backends.cudnn.allow_tf32 = False
     log(f"Run folder {run_dir} | device {device} | resume {args.resume}")
 
-    # Data: select rows, load arrays, fit or restore the scaler.
+    # Data: select rows, build the training cache on first use, load it onto the device.
     roster, sources, tiles = load_roster(args)
     selected, ledger = select_stands(roster, args)
-    log(f"Selected {len(selected):,} of {len(roster):,} roster rows from {len(tiles)} tile(s); loading arrays")
+    folder = cache_folder(args, selected, sources)
     load_started = time.perf_counter()
-    store, kept, no_observation = load_store(selected)
+    if not (folder / "cache.json").exists():
+        log(f"Selected {len(selected):,} of {len(roster):,} roster rows from {len(tiles)} tile(s); building the cache {folder}")
+        build_cache(selected, folder)
+        ledger["cache_build_seconds"] = round(time.perf_counter() - load_started, 1)
+        load_started = time.perf_counter()
+    log(f"Selected {len(selected):,} of {len(roster):,} roster rows from {len(tiles)} tile(s); loading the cache {folder}")
+    data = StandData(folder, selected, device)
+    kept = data.kept
     ledger["load_seconds"] = round(time.perf_counter() - load_started, 1)
-    ledger["no_valid_observation"] = no_observation
+    ledger["no_valid_observation"] = data.no_observation
     roles = kept["role"].to_numpy()
     fit_index = np.flatnonzero(roles == "fit")
     validation_index = np.flatnonzero(roles == "validation")
     ledger.update({"fit_stands": int(len(fit_index)), "validation_stands": int(len(validation_index))})
     if not len(fit_index) or not len(validation_index):
         raise SystemExit(f"Need fit and validation stands, got {ledger}")
-    log(f"Loaded {len(store):,} stands: {len(fit_index):,} fit, {len(validation_index):,} validation "
-        f"({no_observation:,} without any valid observation left out)")
+    log(f"Loaded {len(data):,} stands: {len(fit_index):,} fit, {len(validation_index):,} validation "
+        f"({data.no_observation:,} without any valid observation left out)")
+
+    def ids_sha256(index):
+        return hashlib.sha256("\n".join(sorted(map(str, data.ids[index]))).encode()).hexdigest()
 
     checkpoint = torch.load(last_path, map_location="cpu", weights_only=False) if args.resume else None
     if checkpoint is not None:
         if checkpoint.get("format") != CHECKPOINT_FORMAT:
             raise SystemExit("Checkpoint format not recognised")
         scaler, priors = checkpoint["scaler"], checkpoint["priors"]
-        if checkpoint["data"]["fit_stand_ids_sha256"] != hashlib.sha256(
-                "\n".join(map(str, sorted(store.ids[fit_index]))).encode()).hexdigest():
+        if checkpoint["data"]["fit_stand_ids_sha256"] != ids_sha256(fit_index):
             raise SystemExit("The fit stands differ from the checkpoint; refusing to resume")
     else:
-        scaler = fit_scaler(store, fit_index)
-        priors = priors_and_class_weights(store.y[fit_index])
-    apply_scaler(store, scaler)
+        scaler = data.fit_scaler(fit_index)
+        priors = priors_and_class_weights(data.y_numpy[fit_index])
+    data.use_scaler(scaler)
 
-    data_record = {"tiles": tiles, "sources": sources, "selection": ledger,
-                   "fit_stand_ids_sha256": hashlib.sha256("\n".join(map(str, sorted(store.ids[fit_index]))).encode()).hexdigest(),
-                   "validation_stand_ids_sha256": hashlib.sha256("\n".join(map(str, sorted(store.ids[validation_index]))).encode()).hexdigest(),
+    data_record = {"tiles": tiles, "sources": sources, "selection": ledger, "cache": str(folder),
+                   "fit_stand_ids_sha256": ids_sha256(fit_index),
+                   "validation_stand_ids_sha256": ids_sha256(validation_index),
                    "shard_folder_checksums_json_sha256": {
-                       folder: sha256_file(Path(folder) / ".." / "checksums.json")
-                       for folder in sorted({str(Path(p).parent) for p in kept["x_path"]})
-                       if (Path(folder) / ".." / "checksums.json").exists()}}
+                       shards: sha256_file(Path(shards) / ".." / "checksums.json")
+                       for shards in sorted({str(Path(p).parent) for p in kept["x_path"]})
+                       if (Path(shards) / ".." / "checksums.json").exists()}}
     if not args.resume:
         write_json(run_dir / "scaler.json", scaler)
         write_json(run_dir / "selection.json", {"ledger": ledger, "technical_only": args.technical_split})
@@ -644,18 +802,29 @@ def main(argv=None):
         kept[columns].to_csv(run_dir / "stands_used.csv", index=False)
 
     # Model and optimizer.
+    def new_model():
+        return OpticalCompositionModel("optical_mean", priors["composition_prior"], priors["dominant_prior"],
+                                       priors["purity_prior"], hidden=args.hidden).to(device)
+
     torch.manual_seed(args.seed)
-    model = OpticalCompositionModel("optical_mean", priors["composition_prior"], priors["dominant_prior"],
-                                    priors["purity_prior"], hidden=args.hidden).to(device)
+    model = new_model()
+    average = None
+    if args.ema_decay:
+        average = new_model()
+        average.load_state_dict(model.state_dict())
+        average.requires_grad_(False)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     class_weights = torch.tensor(priors["class_balance_weights"], dtype=torch.float32, device=device)
     setup = {"scaler": scaler, "priors": priors, "config": vars(args), "data": data_record,
              "model_spec": {"arm": "optical_mean", "hidden": args.hidden, "coverage_cell_scale": "log(50)",
                             "parameters": model.parameter_counts()}}
     progress = {"epoch": 0, "step_in_epoch": 0, "global_step": 0, "best_objective": None, "best_epoch": None,
-                "epochs_without_improvement": 0, "finished": False}
+                "epochs_without_improvement": 0, "finished": False,
+                "best_average_objective": None, "best_average_epoch": None}
     if checkpoint is not None:
         model.load_state_dict(checkpoint["model"])
+        if average is not None:
+            average.load_state_dict(checkpoint["average"])
         optimizer.load_state_dict(checkpoint["optimizer"])
         progress = checkpoint["progress"]
         set_rng_state(checkpoint["rng"])
@@ -676,7 +845,12 @@ def main(argv=None):
                       "patience 10 with epoch cap 40 (archive: 20 and 128 at about 240 steps per epoch)",
                       "scaled inputs clipped to +-8",
                       "strict_mixed_false_pure_rate is the old tables' metric; false_pure_rate_mixed is a "
-                      "purity-head diagnostic and not comparable"]}
+                      "purity-head diagnostic and not comparable"],
+                  "differs_from_archived_recipe": [name for name, differs in (
+                      ("inputs stored as float16 in the training cache", True),
+                      (f"batches bucketed by cell count in chunks of {args.bucket_batches}", bool(args.bucket_batches)),
+                      ("cosine learning-rate decay", args.lr_schedule == "cosine"),
+                      (f"hidden width {args.hidden}", args.hidden != 48)) if differs]}
     history_path = run_dir / "run_history.json"
     history = json.loads(history_path.read_text(encoding="utf-8")) if history_path.exists() else []
     history.append(run_record)
@@ -684,6 +858,9 @@ def main(argv=None):
 
     metrics_path = run_dir / "metrics.jsonl"
     steps_per_epoch = int(np.ceil(len(fit_index) / args.batch_size))
+    total_steps = args.max_epochs * steps_per_epoch
+    by_size = validation_index[np.argsort(data.count_numpy[validation_index], kind="stable")]
+    validation_batches = [by_size[start:start + args.eval_batch_size] for start in range(0, len(by_size), args.eval_batch_size)]
     log(f"{model.parameter_counts()['supervised']:,} supervised parameters | {steps_per_epoch:,} steps per epoch "
         f"| max {args.max_epochs} epochs, patience {args.patience}")
     if device.type == "cuda":
@@ -695,13 +872,14 @@ def main(argv=None):
     model.train()
     while progress["epoch"] < args.max_epochs:
         epoch = progress["epoch"]
-        order = epoch_order(fit_index, args.seed, epoch)
+        batches = epoch_batches(fit_index, data.count_numpy, args.seed, epoch, args.batch_size, args.bucket_batches)
         epoch_started = time.perf_counter()
         window_loss, window_steps, window_started = 0.0, 0, time.perf_counter()
         while progress["step_in_epoch"] < steps_per_epoch:
-            start = progress["step_in_epoch"] * args.batch_size
-            indices = order[start:start + args.batch_size]
-            x, mask, dates, y = (t.to(device, non_blocking=True) for t in collate(store, indices))
+            x, mask, dates, y = data.batch(batches[progress["step_in_epoch"]])
+            rate = learning_rate(args, progress["global_step"], total_steps)
+            for group in optimizer.param_groups:
+                group["lr"] = rate
             optimizer.zero_grad(set_to_none=True)
             prediction, aux = model(x, mask, dates, return_aux=True)
             loss, terms = recipe_loss(prediction, aux, y, class_weights, args.dominant_weight, args.purity_weight)
@@ -712,46 +890,67 @@ def main(argv=None):
             optimizer.step()
             progress["step_in_epoch"] += 1
             progress["global_step"] += 1
+            if average is not None:
+                # early steps average over fewer steps, so the average is not stuck near the initial weights
+                decay = min(args.ema_decay, progress["global_step"] / (progress["global_step"] + 10))
+                with torch.no_grad():
+                    for kept_weight, weight in zip(average.parameters(), model.parameters()):
+                        kept_weight.lerp_(weight, 1 - decay)
             window_loss += float(loss.detach())
             window_steps += 1
             if progress["global_step"] % args.log_every == 0:
                 elapsed = time.perf_counter() - window_started
                 append_jsonl(metrics_path, {"type": "train", "epoch": epoch, "step_in_epoch": progress["step_in_epoch"],
                                             "global_step": progress["global_step"], "loss": window_loss / window_steps,
-                                            "last_terms": terms, "grad_norm": float(grad_norm),
+                                            "last_terms": terms, "grad_norm": float(grad_norm), "lr": rate,
                                             "steps_per_second": window_steps / max(elapsed, 1e-9)})
                 window_loss, window_steps, window_started = 0.0, 0, time.perf_counter()
             if progress["step_in_epoch"] < steps_per_epoch and progress["global_step"] % args.checkpoint_every == 0:
-                save_checkpoint(last_path, model, optimizer, progress, setup)
+                save_checkpoint(last_path, model, average, optimizer, progress, setup)
             if args.stop_after_steps and session_start_step < args.stop_after_steps <= progress["global_step"]:
-                save_checkpoint(last_path, model, optimizer, progress, setup)
+                save_checkpoint(last_path, model, average, optimizer, progress, setup)
                 log(f"Stopping after {progress['global_step']} steps as requested (--stop-after-steps)")
                 return 0
 
         train_seconds = time.perf_counter() - epoch_started
-        metrics = evaluate(model, store, validation_index, args.eval_batch_size, device)
+        metrics = evaluate(model, data, validation_batches)
         improved = progress["best_objective"] is None or metrics["objective"] < progress["best_objective"] - args.min_delta
         progress.update({"epoch": epoch + 1, "step_in_epoch": 0})
         if improved:
             progress.update({"best_objective": metrics["objective"], "best_epoch": epoch, "epochs_without_improvement": 0})
-            save_checkpoint(best_path, model, optimizer, progress, setup)
         else:
             progress["epochs_without_improvement"] += 1
         stop = progress["epochs_without_improvement"] >= args.patience or progress["epoch"] >= args.max_epochs
         progress["finished"] = bool(stop)
-        record = {"type": "epoch", "epoch": epoch, "train_seconds": train_seconds,
-                  "epoch_seconds": time.perf_counter() - epoch_started, "improved": improved,
-                  "best_epoch": progress["best_epoch"], "best_objective": progress["best_objective"],
-                  "validation": metrics, "peak_rss_gib": peak_rss_gib(),
-                  "peak_gpu_gib": torch.cuda.max_memory_allocated(device) / 2 ** 30 if device.type == "cuda" else None}
+        record = {"type": "epoch", "epoch": epoch, "train_seconds": train_seconds, "improved": improved,
+                  "best_epoch": progress["best_epoch"], "best_objective": progress["best_objective"], "validation": metrics}
+        average_note = ""
+        average_improved = False
+        if average is not None:
+            average_metrics = evaluate(average, data, validation_batches)
+            average_improved = progress["best_average_objective"] is None \
+                or average_metrics["objective"] < progress["best_average_objective"] - args.min_delta
+            if average_improved:
+                progress.update({"best_average_objective": average_metrics["objective"], "best_average_epoch": epoch})
+            record.update({"validation_average": average_metrics, "best_average_epoch": progress["best_average_epoch"],
+                           "best_average_objective": progress["best_average_objective"]})
+            average_note = f" | averaged weights {average_metrics['half_l1_pp']:.2f} pp"
+        record.update({"epoch_seconds": time.perf_counter() - epoch_started, "peak_rss_gib": peak_rss_gib(),
+                       "peak_gpu_gib": torch.cuda.max_memory_allocated(device) / 2 ** 30 if device.type == "cuda" else None})
         append_jsonl(metrics_path, record)
-        save_checkpoint(last_path, model, optimizer, progress, setup)
+        if improved:
+            save_checkpoint(best_path, model, average, optimizer, progress, setup)
+        if average_improved:
+            save_checkpoint(run_dir / "best_average.pt", average, None, optimizer, progress, setup)  # "model" = averaged weights
+        save_checkpoint(last_path, model, average, optimizer, progress, setup)
         log(f"Epoch {epoch}: half-L1 {metrics['half_l1_pp']:.2f} pp | dominant F1 {metrics['dominant_macro_f1']:.3f} "
-            f"| objective {metrics['objective']:.5f}{' (best)' if improved else ''} | {train_seconds:.0f}s training")
+            f"| objective {metrics['objective']:.5f}{' (best)' if improved else ''}{average_note} | {train_seconds:.0f}s training")
         if stop:
             break
 
     history[-1].update({"finished": now(), "best_epoch": progress["best_epoch"], "best_objective": progress["best_objective"],
+                        "best_average_epoch": progress["best_average_epoch"],
+                        "best_average_objective": progress["best_average_objective"],
                         "epochs_done": progress["epoch"], "wall_seconds_this_session": time.perf_counter() - started,
                         "peak_rss_gib": peak_rss_gib(),
                         "peak_gpu_gib": torch.cuda.max_memory_allocated(device) / 2 ** 30 if device.type == "cuda" else None})
