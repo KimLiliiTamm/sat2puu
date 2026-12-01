@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-"""Train one mean48-style component on Rocket from the packed tile shards.
+"""Train one mean48-style component on Rocket from the packed optical shards.
 
-Input layout (one folder per tile under --tiles-root, written by the packing job):
+Shards (written by the packing job):
 
-    <tile>/data/<shard>_x.npy      float32 [N, P, T, 18], reflectance, NaN where invalid/padded
-    <tile>/data/<shard>_mask.npy   bool    [N, P, T]
-    <tile>/data/<shard>_dates.npy  float32 [N, T], day of year
-    <tile>/pilot_roster.parquet    stand_id, optical_shard, optical_row, optical_cell_count,
-                                   share_MA ... share_OTHER (0-1), stage and protection columns
-    <tile>/checksums.json          SHA-256 of the files
+    <shard>_x.npy      float32 [N, P, T, 18], reflectance, NaN where invalid/padded
+    <shard>_mask.npy   bool    [N, P, T]
+    <shard>_dates.npy  float32 [N, T], day of year
 
-With --roster a single table for all tiles is used instead of the per-tile rosters. It must
-carry a `tile` column and, for real training, `role` (fit/validation/calibration/test/unassigned).
-Calibration and test rows are never loaded. Without a role column only --technical-split runs
-are possible; they are marked technical_only and are not results.
+The national training roster (--roster) has one row per stand with stand_id, group_id, tile,
+role (fit/validation/calibration/test/unassigned), eligible, share_MA ... share_OTHER (0-1),
+optical_row, optical_cell_count and x_path/mask_path/dates_path. Always eligible AND role:
+  * a normal run uses eligible fit rows for fitting and eligible validation rows for selection;
+  * a technical run (--technical-split) uses only eligible fit rows, split 90/10 by group into
+    technical fit/validation; it is marked technical_only and is not a result.
+Calibration, test and unassigned rows are never loaded, and a group spanning two roles stops the
+run. Per-tile pilot rosters (--tiles-root without --roster) have no roles and are accepted only
+with --allow-pilot-roster, for synthetic test data.
 
 Recipe (Osvald, 30 Nov 2026): AdamW lr 1e-3 constant, weight decay 1e-3, grad clip 1.0, batch
 128 stands, float32. Loss per stand = composition + 0.25*class_balance*dominant + 0.1*purity,
@@ -27,8 +29,8 @@ in every checkpoint together with the channel order.
 
 Run from the repository root, e.g.
 
-    .venv/bin/python rocket/train.py --tiles-root /path/to/optical_sorted_X --tiles 34VEL \
-        --technical-split --protected-column <name> --run-dir /path/to/runs/2026-12-01_test
+    .venv/bin/python rocket/train.py --roster /path/to/training_roster.parquet --tiles 34VEL \
+        --technical-split --run-dir /path/to/runs/2026-12-01_test
 """
 from __future__ import annotations
 
@@ -117,7 +119,12 @@ def peak_rss_gib():
 
 # ----------------------------------------------------------------------------- roster selection
 
+PATH_COLUMNS = ("x_path", "mask_path", "dates_path")
+OPTICAL_COLUMNS = ["tile", "optical_shard", "optical_row", "optical_cell_count"]
+
+
 def tile_folders(root, tiles):
+    """Per-tile mode only: the tile folders under --tiles-root."""
     root = Path(root)
     if tiles == "all":
         found = sorted(p.name for p in root.iterdir() if (p / "checksums.json").exists())
@@ -131,31 +138,74 @@ def tile_folders(root, tiles):
     return found
 
 
-def load_roster(args, tiles):
+def load_roster(args):
+    """Return (roster, sources, tiles). Every row gets absolute x/mask/dates paths."""
     if args.roster:
-        roster = pd.read_parquet(args.roster)
+        roster_path = Path(args.roster)
+        roster = pd.read_parquet(roster_path)
+        sources = {"roster": str(roster_path), "roster_sha256": sha256_file(roster_path)}
         if "tile" not in roster.columns:
             raise SystemExit("--roster needs a `tile` column")
-        roster = roster[roster["tile"].astype(str).isin(tiles)].copy()
-        sources = {"roster": str(args.roster), "roster_sha256": sha256_file(Path(args.roster))}
+        roster["tile"] = roster["tile"].astype(str)
+        if args.tiles != "all":
+            wanted = [t.strip() for t in args.tiles.split(",") if t.strip()]
+            unknown = sorted(set(wanted) - set(roster["tile"]))
+            if unknown:
+                raise SystemExit(f"Tiles not in the roster: {unknown}")
+            roster = roster[roster["tile"].isin(wanted)].copy()
+        if all(c in roster.columns for c in PATH_COLUMNS):
+            # Relative paths are read against --data-root, else the folder above the roster's folder
+            # (a package keeps its roster in provenance/ next to optical/).
+            base = Path(args.data_root) if args.data_root else roster_path.resolve().parent.parent
+            for column in PATH_COLUMNS:
+                roster[column] = [p if Path(p).is_absolute() else str(base / p) for p in roster[column].astype(str)]
+            sources["paths"] = "from roster columns x_path/mask_path/dates_path"
+        elif args.tiles_root:
+            for column, suffix in zip(PATH_COLUMNS, ("x", "mask", "dates")):
+                roster[column] = [str(Path(args.tiles_root) / t / "data" / f"{s}_{suffix}.npy")
+                                  for t, s in zip(roster["tile"], roster["optical_shard"].astype(str))]
+            sources["paths"] = f"built from --tiles-root {args.tiles_root}"
+        else:
+            raise SystemExit("The roster has no x_path/mask_path/dates_path columns; pass --tiles-root")
     else:
+        if not args.tiles_root:
+            raise SystemExit("Pass --roster (the national training roster), or --tiles-root for per-tile rosters")
         parts, sources = [], {"per_tile_rosters": {}}
-        for tile in tiles:
+        for tile in tile_folders(args.tiles_root, args.tiles):
             path = Path(args.tiles_root) / tile / "pilot_roster.parquet"
             part = pd.read_parquet(path)
             part["tile"] = tile
             parts.append(part)
             sources["per_tile_rosters"][tile] = sha256_file(path)
         roster = pd.concat(parts, ignore_index=True)
-    required = ["stand_id", "tile", "optical_shard", "optical_row", "optical_cell_count", *SHARE_COLUMNS]
+        for column, suffix in zip(PATH_COLUMNS, ("x", "mask", "dates")):
+            roster[column] = [str(Path(args.tiles_root) / t / "data" / f"{s}_{suffix}.npy")
+                              for t, s in zip(roster["tile"], roster["optical_shard"].astype(str))]
+    required = ["stand_id", *OPTICAL_COLUMNS, *SHARE_COLUMNS]
     missing = [c for c in required if c not in roster.columns]
     if missing:
         raise SystemExit(f"Roster lacks columns {missing}. Columns present: {list(roster.columns)}")
-    return roster.reset_index(drop=True), sources
+    tiles = sorted(roster["tile"].astype(str).unique())
+    if not tiles:
+        raise SystemExit("No roster rows for the selected tiles")
+    return roster.reset_index(drop=True), sources, tiles
+
+
+def flag_series(column):
+    """Boolean flags; a missing value counts as set."""
+    if column.dtype == bool or str(column.dtype) == "boolean":
+        return column.astype("boolean").fillna(True)
+    text = column.astype(str).str.strip().str.lower()
+    return ~text.isin(["", "0", "false", "none", "nan", "<na>"])
 
 
 def select_stands(roster, args):
-    """Return the fit/validation rows and a ledger of how many rows each rule removed."""
+    """Return the rows to load (role fit or validation) and a ledger of what each rule removed.
+
+    With assigned roles: only eligible rows are used, calibration/test/unassigned rows are never
+    loaded. A technical run (--technical-split) uses only the eligible `fit` rows and splits them
+    90/10 by group into technical fit/validation, so the real validation set stays unused too.
+    """
     ledger = {"roster_rows": int(len(roster))}
     keep = pd.Series(True, index=roster.index)
 
@@ -164,51 +214,72 @@ def select_stands(roster, args):
         ledger[rule] = int(condition.sum())
         return keep & ~condition
 
-    has_role = "role" in roster.columns
-    if has_role and args.technical_split:
-        raise SystemExit("The roster has real roles; --technical-split would override them. Remove the flag.")
-    if not has_role and not args.technical_split:
-        raise SystemExit("The roster has no `role` column. Use --technical-split for a technical test, "
-                         "or pass the final roster with roles.")
+    roles = roster["role"].astype(str) if "role" in roster.columns else None
+    has_role = roles is not None and roles.ne("unassigned").any()
+    ledger["roles_in_roster"] = "assigned" if has_role else ("all_unassigned" if roles is not None else "absent")
+    eligible_column = args.eligible_column
+    if eligible_column == "auto":
+        eligible_column = next((c for c in ("eligible", "primary_eligible") if c in roster.columns), None)
+    elif eligible_column.lower() == "none":
+        eligible_column = None
+    elif eligible_column not in roster.columns:
+        raise SystemExit(f"Eligibility column `{eligible_column}` not found. Columns: {list(roster.columns)}")
+    ledger["eligible_column"] = eligible_column
 
     if has_role:
-        roles = roster["role"].astype(str)
         unknown = sorted(set(roles) - {*TRAIN_ROLES, *HELD_ROLES, "unassigned"})
         if unknown:
             raise SystemExit(f"Unknown roles in roster: {unknown}")
+        if eligible_column is None:
+            raise SystemExit("A roster with roles needs an eligibility column (e.g. `eligible`); role alone is not "
+                             "a training filter")
         if "group_id" in roster.columns:
             # Checked on the whole roster: a physical group must never span two roles.
-            assigned = roster[roles.ne("unassigned")]
+            assigned = roster[roles.ne("unassigned") & roster["group_id"].notna()]
             spanning = assigned.groupby("group_id")["role"].nunique()
             if (spanning > 1).any():
                 raise SystemExit(f"{int((spanning > 1).sum())} group(s) have stands in more than one role, "
                                  f"e.g. group {spanning[spanning > 1].index[0]!r}; refusing to train")
         keep = drop("role_calibration_or_test_never_loaded", roles.isin(HELD_ROLES))
-        keep = drop("role_unassigned", roles.eq("unassigned"))
-    if "primary_eligible" in roster.columns:
-        keep = drop("not_primary_eligible", ~roster["primary_eligible"].astype("boolean"))
+        keep = drop("role_unassigned_never_loaded", roles.eq("unassigned"))
+        if args.technical_split:
+            keep = drop("role_validation_unused_in_technical_run", roles.eq("validation"))
+    else:
+        if not args.technical_split:
+            raise SystemExit("The roster has no assigned roles (no `role` column, or every role is `unassigned`). "
+                             "Pass the national training roster with --roster.")
+        if not args.allow_pilot_roster:
+            raise SystemExit("Technical runs on rosters without roles could use stands that the national split "
+                             "reserves for calibration/test. Use --roster with the national training roster "
+                             "(eligible fit rows), or --allow-pilot-roster for synthetic test data only.")
+    if eligible_column is not None:
+        keep = drop(f"not_{eligible_column}", ~flag_series(roster[eligible_column]).astype(bool))
+    if "fit_validation_blocked" in roster.columns:
+        keep = drop("fit_validation_blocked", flag_series(roster["fit_validation_blocked"]))
     if "target_status" in roster.columns:
-        keep = drop("target_status_not_usable", roster["target_status"].astype(str).ne("usable"))
+        status = roster["target_status"].astype(str).str.lower()
+        keep = drop("target_status_missing_quarantined_or_out_of_scope",
+                    status.isin(["missing", "quarantined", "out_of_scope"]))
     if args.stage_column.lower() != "none":
-        if args.stage_column not in roster.columns:
-            raise SystemExit(f"Stage column `{args.stage_column}` not found. Columns: {list(roster.columns)}. "
-                             "Pass --stage-column NAME, or --stage-column none to skip (not for real runs).")
-        allowed = [s.strip() for s in args.allowed_stages.split(",") if s.strip()]
-        keep = drop("stage_not_allowed", ~roster[args.stage_column].astype(str).isin(allowed))
-    if args.technical_split:
-        if args.protected_column is None:
-            raise SystemExit("A technical split must leave Liis-protected stands out: pass --protected-column NAME "
-                             "(or --protected-column none if the data has no protected stands).")
-        if args.protected_column.lower() != "none":
-            if args.protected_column not in roster.columns:
-                raise SystemExit(f"Protected column `{args.protected_column}` not found. Columns: {list(roster.columns)}")
-            protected = roster[args.protected_column]
-            if protected.dtype == bool or str(protected.dtype) == "boolean":
-                flag = protected.astype("boolean").fillna(True)
-            else:  # anything that is not empty/0/false counts as protected
-                text = protected.astype(str).str.strip().str.lower()
-                flag = ~text.isin(["", "0", "false", "none", "nan", "<na>"])
-            keep = drop("liis_protected", flag)
+        if args.stage_column in roster.columns:
+            allowed = [s.strip() for s in args.allowed_stages.split(",") if s.strip()]
+            keep = drop("stage_not_allowed", ~roster[args.stage_column].astype(str).isin(allowed))
+        elif eligible_column is None:
+            raise SystemExit(f"Stage column `{args.stage_column}` not found and no eligibility column. "
+                             f"Columns: {list(roster.columns)}")
+        else:
+            ledger["stage_check"] = f"`{args.stage_column}` absent; covered by `{eligible_column}`"
+    if args.protected_column and args.protected_column.lower() != "none":
+        names = [c.strip() for c in args.protected_column.split(",") if c.strip()]
+        absent = [c for c in names if c not in roster.columns]
+        if absent:
+            raise SystemExit(f"Protected column(s) {absent} not found. Columns: {list(roster.columns)}")
+        for name in names:  # a stand is left out if any flag is set
+            keep = drop(f"protected:{name}", flag_series(roster[name]))
+    elif not has_role:
+        raise SystemExit("A technical run on a roster without roles must leave protected stands out: pass "
+                         "--protected-column with one or more comma-separated flag columns (or `none` for "
+                         "synthetic data without protected stands).")
     if args.exclude_ids:
         excluded = {line.strip() for line in Path(args.exclude_ids).read_text(encoding="utf-8").splitlines()
                     if line.strip() and not line.startswith("#")}
@@ -218,18 +289,26 @@ def select_stands(roster, args):
     total = shares.sum(axis=1)
     bad = ~np.isfinite(shares).all(axis=1) | (shares < 0).any(axis=1) | (np.abs(total - 1) > 1e-3)
     if has_role and (bad & keep.to_numpy()).any():
-        raise SystemExit(f"{int((bad & keep.to_numpy()).sum())} selected rows have invalid shares; "
-                         "the final roster should mark them as not usable")
+        raise SystemExit(f"{int((bad & keep.to_numpy()).sum())} eligible selected rows have invalid or NaN shares; "
+                         "they should not be eligible")
     keep = drop("invalid_shares", pd.Series(bad, index=roster.index))
 
     selected = roster[keep].copy()
     if selected["stand_id"].duplicated().any():
         raise SystemExit("A stand_id appears twice among the selected rows")
     if args.technical_split:
-        bucket = selected["stand_id"].map(stable_bucket)
+        # Split by group where a group_id exists, otherwise by stand, so a group never spans both.
+        key = "stand:" + selected["stand_id"].astype(str)
+        if "group_id" in selected.columns:
+            group = selected["group_id"]
+            key = pd.Series(np.where(group.notna(), "group:" + group.astype(str), key), index=selected.index)
+        bucket = key.map(stable_bucket)
+        if has_role:
+            assert set(selected["role"].astype(str)) <= {"fit"}, "technical runs use only fit rows"
+            selected["source_role"] = selected["role"].astype(str)
         selected["role"] = np.where(bucket < round(10 * args.technical_validation_fraction), "validation", "fit")
     if "group_id" in selected.columns:
-        roles_per_group = selected.groupby("group_id")["role"].nunique()
+        roles_per_group = selected[selected["group_id"].notna()].groupby("group_id")["role"].nunique()
         if (roles_per_group > 1).any():
             raise SystemExit(f"{int((roles_per_group > 1).sum())} groups have stands in both fit and validation")
     if args.max_stands:
@@ -253,24 +332,28 @@ class StandStore:
         return len(self.x)
 
 
-def load_store(selected, tiles_root):
+def load_store(selected):
+    """Read each selected stand's own cells from its shard files (memory-mapped, read-only)."""
     xs, masks, dates_list, keep_rows = [], [], [], []
     no_observation = 0
-    order = selected.sort_values(["tile", "optical_shard", "optical_row"]).index
-    for (tile, shard), rows in selected.loc[order].groupby(["tile", "optical_shard"], sort=False):
-        folder = Path(tiles_root) / str(tile) / "data"
-        x = np.load(folder / f"{shard}_x.npy", mmap_mode="r")
-        mask = np.load(folder / f"{shard}_mask.npy", mmap_mode="r")
-        dates = np.load(folder / f"{shard}_dates.npy", mmap_mode="r")
+    order = selected.sort_values(["x_path", "optical_row"]).index
+    for x_path, rows in selected.loc[order].groupby("x_path", sort=False):
+        mask_path, dates_path = rows["mask_path"].iloc[0], rows["dates_path"].iloc[0]
+        if rows["mask_path"].nunique() != 1 or rows["dates_path"].nunique() != 1:
+            raise SystemExit(f"Inconsistent mask/dates paths for {x_path}")
+        x = np.load(x_path, mmap_mode="r")
+        mask = np.load(mask_path, mmap_mode="r")
+        dates = np.load(dates_path, mmap_mode="r")
         if x.dtype != np.float32 or mask.dtype != np.bool_ or x.shape[:3] != mask.shape or x.shape[-1] != 18 \
                 or dates.shape != x.shape[:1] + x.shape[2:3]:
-            raise SystemExit(f"Unexpected array layout in {folder / shard}")
-        for index, row in rows.iterrows():
-            r, cells = int(row["optical_row"]), int(row["optical_cell_count"])
+            raise SystemExit(f"Unexpected array layout in {x_path}")
+        for index, r, cells, stand_id in zip(rows.index, rows["optical_row"].to_numpy(),
+                                             rows["optical_cell_count"].to_numpy(), rows["stand_id"].to_numpy()):
+            r, cells = int(r), int(cells)
             if not 0 <= r < len(x) or not 1 <= cells <= x.shape[1]:
-                raise SystemExit(f"Bad optical reference for stand {row['stand_id']} in {tile}/{shard}")
+                raise SystemExit(f"Bad optical reference for stand {stand_id} in {x_path}")
             if mask[r, cells:].any():
-                raise SystemExit(f"Stand {row['stand_id']}: valid observations beyond optical_cell_count")
+                raise SystemExit(f"Stand {stand_id}: valid observations beyond optical_cell_count")
             stand_x = np.array(x[r, :cells], dtype=np.float32)
             stand_mask = np.array(mask[r, :cells], dtype=bool)
             stand_dates = np.array(dates[r], dtype=np.float32)
@@ -432,14 +515,24 @@ def save_checkpoint(path, model, optimizer, progress, setup):
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     data = parser.add_argument_group("data")
-    data.add_argument("--tiles-root", required=True, help="folder that holds one subfolder per tile")
-    data.add_argument("--tiles", default="all", help="comma-separated tile names, or `all` (folders with checksums.json)")
-    data.add_argument("--roster", help="single roster for all tiles (with `tile` and `role`); default: per-tile pilot_roster.parquet")
+    data.add_argument("--roster", help="national training roster (role, eligible, x_path/mask_path/dates_path); "
+                      "without it the per-tile pilot rosters under --tiles-root are read (synthetic tests only)")
+    data.add_argument("--tiles-root", help="folder with one subfolder per tile; needed only without roster paths")
+    data.add_argument("--data-root", help="base for relative x/mask/dates paths in --roster (default: the folder "
+                      "above the roster's folder, i.e. the package root)")
+    data.add_argument("--tiles", default="all", help="comma-separated tile names, or `all`")
+    data.add_argument("--eligible-column", default="auto", help="eligibility flag that must be true "
+                      "(default: `eligible`, else `primary_eligible`); `none` only for synthetic data")
     data.add_argument("--stage-column", default="growth_stage")
     data.add_argument("--allowed-stages", default="L,K,V,Y")
-    data.add_argument("--protected-column", help="column marking Liis-protected stands (technical split only), or `none`")
+    data.add_argument("--protected-column", help="extra comma-separated flag columns; a stand is left out if any is "
+                      "set. Required for technical runs on rosters without roles")
+    data.add_argument("--allow-pilot-roster", action="store_true",
+                      help="allow technical runs on per-tile rosters without roles (synthetic test data only)")
     data.add_argument("--exclude-ids", help="text file with one stand_id per line to leave out")
-    data.add_argument("--technical-split", action="store_true", help="temporary hash split for technical tests only")
+    data.add_argument("--technical-split", action="store_true",
+                      help="technical test: only eligible `fit` rows, split 90/10 by group into technical "
+                           "fit/validation; the roster's validation/calibration/test rows are never loaded")
     data.add_argument("--technical-validation-fraction", type=float, default=0.1)
     data.add_argument("--max-stands", type=int, help="random subset after selection (tests only)")
     run = parser.add_argument_group("run")
@@ -476,8 +569,9 @@ def main(argv=None):
         if not last_path.exists():
             raise SystemExit(f"--resume given but {last_path} does not exist")
         saved_config = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
-        for key in ("tiles_root", "tiles", "roster", "seed", "hidden", "batch_size", "lr", "weight_decay",
-                    "technical_split", "max_stands", "stage_column", "allowed_stages", "protected_column", "exclude_ids"):
+        for key in ("tiles_root", "data_root", "tiles", "roster", "seed", "hidden", "batch_size", "lr", "weight_decay",
+                    "technical_split", "max_stands", "eligible_column", "stage_column", "allowed_stages",
+                    "protected_column", "allow_pilot_roster", "exclude_ids"):
             if saved_config.get(key) != getattr(args, key):
                 raise SystemExit(f"--resume with a different {key}: {getattr(args, key)!r} vs saved {saved_config.get(key)!r}")
     else:
@@ -496,11 +590,12 @@ def main(argv=None):
     log(f"Run folder {run_dir} | device {device} | resume {args.resume}")
 
     # Data: select rows, load arrays, fit or restore the scaler.
-    tiles = tile_folders(args.tiles_root, args.tiles)
-    roster, sources = load_roster(args, tiles)
+    roster, sources, tiles = load_roster(args)
     selected, ledger = select_stands(roster, args)
     log(f"Selected {len(selected):,} of {len(roster):,} roster rows from {len(tiles)} tile(s); loading arrays")
-    store, kept, no_observation = load_store(selected, args.tiles_root)
+    load_started = time.perf_counter()
+    store, kept, no_observation = load_store(selected)
+    ledger["load_seconds"] = round(time.perf_counter() - load_started, 1)
     ledger["no_valid_observation"] = no_observation
     roles = kept["role"].to_numpy()
     fit_index = np.flatnonzero(roles == "fit")
@@ -527,12 +622,15 @@ def main(argv=None):
     data_record = {"tiles": tiles, "sources": sources, "selection": ledger,
                    "fit_stand_ids_sha256": hashlib.sha256("\n".join(map(str, sorted(store.ids[fit_index]))).encode()).hexdigest(),
                    "validation_stand_ids_sha256": hashlib.sha256("\n".join(map(str, sorted(store.ids[validation_index]))).encode()).hexdigest(),
-                   "tile_checksums_json_sha256": {t: sha256_file(Path(args.tiles_root) / t / "checksums.json")
-                                                  for t in tiles if (Path(args.tiles_root) / t / "checksums.json").exists()}}
+                   "shard_folder_checksums_json_sha256": {
+                       folder: sha256_file(Path(folder) / ".." / "checksums.json")
+                       for folder in sorted({str(Path(p).parent) for p in kept["x_path"]})
+                       if (Path(folder) / ".." / "checksums.json").exists()}}
     if not args.resume:
         write_json(run_dir / "scaler.json", scaler)
         write_json(run_dir / "selection.json", {"ledger": ledger, "technical_only": args.technical_split})
-        kept[["stand_id", "tile", "role"]].to_csv(run_dir / "stands_used.csv", index=False)
+        columns = [c for c in ("stand_id", "group_id", "tile", "source_role", "role") if c in kept.columns]
+        kept[columns].to_csv(run_dir / "stands_used.csv", index=False)
 
     # Model and optimizer.
     torch.manual_seed(args.seed)

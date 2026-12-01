@@ -44,7 +44,9 @@ def write_tile(folder, tile_index, stands, max_cells, slots, shard_size, rng):
     shares /= shares.sum(axis=1, keepdims=True)
     cells = np.sort(rng.integers(1, max_cells + 1, stands))  # sorted by cell count like the real tiles
     stage = rng.choice(["L", "K", "V", "Y", "N", "A"], p=[.3, .25, .2, .07, .15, .03], size=stands)
-    protected = rng.random(stands) < 0.05
+    holdout_blocked = rng.random(stands) < 0.05
+    exp038 = rng.random(stands) < 0.01
+    in_test_cells = rng.random(stands) < 0.10
 
     rows = []
     for shard_number, start in enumerate(range(0, stands, shard_size)):
@@ -68,10 +70,17 @@ def write_tile(folder, tile_index, stands, max_cells, slots, shard_size, rng):
         np.save(folder / "data" / f"{name}_mask.npy", mask)
         np.save(folder / "data" / f"{name}_dates.npy", np.broadcast_to(doy, (len(members), slots)).astype(np.float32))
         for row, stand in enumerate(members):
-            rows.append({"stand_id": 1_000_000 * (tile_index + 1) + stand, "optical_shard": name, "optical_row": row,
+            # Column names and kinds mirror the packed rosters: string stand_id, a `role` that is
+            # still `unassigned`, empty group_id, Liis-protection flags and in_test_cells.
+            rows.append({"stand_id": str(1_000_000 * (tile_index + 1) + stand), "tile": folder.name,
+                         "optical_shard": name, "optical_row": row,
                          "optical_cell_count": int(cells[stand]), "growth_stage": stage[stand],
-                         "liis_protected": bool(protected[stand])})
+                         "role": "unassigned", "group_id": None,
+                         "liis_holdout_blocked": bool(holdout_blocked[stand]),
+                         "liis_EXP038_test_id": bool(exp038[stand]), "in_test_cells": bool(in_test_cells[stand])})
     roster = pd.DataFrame(rows)
+    roster["stand_id"] = roster["stand_id"].astype("string")
+    roster["growth_stage"] = roster["growth_stage"].astype("string")
     for k, species in enumerate(SPECIES):
         roster[f"share_{species}"] = shares[:, k]
     roster.to_parquet(folder / "pilot_roster.parquet", index=False)
@@ -97,8 +106,34 @@ def main(argv=None):
     for t in range(args.tiles):
         slots = 20 + 6 * t  # different number of date slots per tile, like the real data
         write_tile(out / f"FAKE{t:02d}", t, args.stands, args.max_cells, slots, args.shard_size, rng)
-    print(f"Wrote {args.tiles} synthetic tile(s) to {out}")
+    write_national_roster(out, rng)
+    print(f"Wrote {args.tiles} synthetic tile(s) and training_roster.parquet to {out}")
     return 0
+
+
+def write_national_roster(out, rng):
+    """A synthetic training_roster.parquet shaped like the national split's (roles by whole group)."""
+    roster = pd.concat([pd.read_parquet(p) for p in sorted(out.glob("*/pilot_roster.parquet"))], ignore_index=True)
+    roster = roster.drop(columns=["role", "group_id"])
+    number = roster["stand_id"].astype(int)
+    roster["group_id"] = ("splitgroup_" + (number // 2).astype(str)).astype("string")
+    quarantined = rng.random(len(roster)) < 0.02
+    roster.loc[quarantined, [f"share_{s}" for s in SPECIES]] = np.nan
+    roster["label_quarantined"] = quarantined
+    roster["target_status"] = np.where(quarantined, "quarantined", "usable")
+    roster["fit_validation_blocked"] = roster["liis_holdout_blocked"] | roster["liis_EXP038_test_id"]
+    roster["eligible"] = (roster["growth_stage"].isin(list("LKVY")).astype(bool) & ~quarantined
+                          & ~roster["fit_validation_blocked"])
+    has_eligible = roster.groupby("group_id")["eligible"].transform("any")
+    blocked_group = roster.groupby("group_id")["fit_validation_blocked"].transform("any")
+    digest = roster["group_id"].map(lambda g: int(hashlib.sha256(f"42|{g}".encode()).hexdigest()[:8], 16) % 10)
+    roles = np.select([digest == 0, digest == 1, digest == 2], ["test", "calibration", "validation"], "fit")
+    roster["role"] = np.where(has_eligible & ~blocked_group, roles, "unassigned")
+    roster["eligible"] = roster["eligible"] & roster["role"].ne("unassigned")
+    for column, suffix in (("x_path", "x"), ("mask_path", "mask"), ("dates_path", "dates")):
+        roster[column] = [str((out / t / "data" / f"{s}_{suffix}.npy").resolve())
+                          for t, s in zip(roster["tile"], roster["optical_shard"])]
+    roster.to_parquet(out / "training_roster.parquet", index=False)
 
 
 if __name__ == "__main__":

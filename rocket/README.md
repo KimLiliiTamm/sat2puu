@@ -129,8 +129,15 @@ mkdir -p /gpfs/helios/projects/sat2puu/runs/slurm_logs
 
 ### Selection and roles
 
-- **Per-tile rosters (now):** without `--roster`, `train.py` reads every tile's `pilot_roster.parquet`. These rosters have no roles, so only `--technical-split` runs are possible. Those runs use a stable 90/10 hash split of `stand_id`, are marked `technical_only`, and are not results. `--protected-column` must name the Liis-protection column so that those stands are left out.
-- **The final roster (later):** with `--roster stands.parquet`, only `role` fit and validation rows are loaded. Calibration and test rows are never read. The script refuses to run if a `group_id` spans two roles. `primary_eligible` must be true and `target_status` must be `usable`. Stages default to L/K/V/Y (`--stage-column`, `--allowed-stages`). `--exclude-ids` drops listed stand IDs.
+Training reads the **national training roster** (`--roster training_roster.parquet`). Shard files come from its `x_path`/`mask_path`/`dates_path` columns plus `optical_row` and `optical_cell_count`. Relative paths resolve against `--data-root`, or else the package root above the roster's `provenance/` folder.
+
+- **Rows used:** only rows with `eligible == True`, always together with the role. Role alone is never a filter (the split README says so).
+  - A **normal run** fits on eligible `fit` rows and selects the epoch on eligible `validation` rows.
+  - A **technical run** (`--technical-split`) uses only eligible `fit` rows, split 90/10 by `group_id` into technical fit and validation. The roster's real validation rows stay unused, and the run is marked `technical_only`; it is not a result.
+- **Never loaded:** `calibration`, `test` and `unassigned` rows. Rows with `fit_validation_blocked` or a `target_status` of missing, quarantined or out_of_scope are dropped.
+- **Refused:** a run stops if a `group_id` spans two roles, or if an eligible selected row has NaN shares.
+- **Stages** default to L/K/V/Y (`--stage-column`, `--allowed-stages`), which is already implied by `eligible`. `--exclude-ids` drops listed stand IDs. `--tiles` restricts to some tiles.
+- **Per-tile `pilot_roster.parquet` files** have no assigned roles. Without `--roster` they are accepted only with `--allow-pilot-roster` plus `--protected-column`, for synthetic test data. Filtering on Liis flags alone would not protect the national calibration and test sets.
 
 ### Recipe
 

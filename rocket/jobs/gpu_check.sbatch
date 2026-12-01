@@ -29,7 +29,7 @@ echo "--- synthetic training run on the GPU (fake tiles, not real data) ---"
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sat2puu_fake_${SLURM_JOB_ID}_XXXXXX")
 trap 'rm -rf "$SCRATCH"; echo "temporary files removed: $SCRATCH"' EXIT
 .venv/bin/python rocket/fake_tiles.py --out "$SCRATCH/tiles" --tiles 2 --stands 1000 --max-cells 128
-.venv/bin/python rocket/train.py --tiles-root "$SCRATCH/tiles" --tiles all --technical-split \
-    --protected-column liis_protected --run-dir "$RUN_DIR/fake_train" --max-epochs 2 \
+.venv/bin/python rocket/train.py --roster "$SCRATCH/tiles/training_roster.parquet" --technical-split \
+    --run-dir "$RUN_DIR/fake_train" --max-epochs 2 \
     --threads "$SLURM_CPUS_PER_TASK"
 echo "finished at $(date -Is); results in $RUN_DIR"

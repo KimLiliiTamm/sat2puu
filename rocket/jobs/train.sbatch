@@ -1,9 +1,9 @@
 #!/bin/bash
 # One training run of rocket/train.py on one GPU. All train.py flags are passed through.
-# Submit from the repository root, e.g. a technical test on finished tiles:
-#     sbatch rocket/jobs/train.sbatch \
-#         --tiles-root /gpfs/helios/projects/sat2puu/users/miamelan/prepared/optical_sorted_71F22DoN \
-#         --tiles 34VEL --technical-split --protected-column <column> --max-epochs 3 \
+# Submit from the repository root, e.g. a technical test (eligible fit rows only) on three tiles:
+#     sbatch --mem=12G --time=00:30:00 rocket/jobs/train.sbatch \
+#         --roster /gpfs/helios/projects/sat2puu/users/miamelan/prepared/national_split_rWfIfTOH/results/training_roster.parquet \
+#         --tiles 34VEK,34VEL,34VFK --technical-split --max-epochs 3 \
 #         --run-dir /gpfs/helios/projects/sat2puu/runs/2026-12-01_technical_mean48_s42
 # Continue an interrupted run: submit the same command again with --resume added.
 # Right-size every run (UT HPC asks for 90-100% use of what is requested): the defaults below
