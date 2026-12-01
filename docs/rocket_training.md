@@ -5,7 +5,8 @@
 **Status:**
 - **Loader and checkpoint acceptance passed** on the final release (`national_release_vB6GKJlB`, manifest SHA-256 `54e67a6f202e8360322f414cc1fccb2e3c4a9fb0b47bad0ed005c4c559f29fab`). Mia verified the release.
 - Training on the A100 is bit-for-bit reproducible, and a mid-epoch cancel followed by `--resume` continues exactly.
-- **Next:** the first real run, mean48 with seed 42 on eligible fit and validation.
+- **The first real run and a first batch of comparison runs are done** (1 December, Osvald). Results, choices and reasons are in the [experiment log](experiments.md).
+- Since commit `9c10db88` the trainer reads a training cache and keeps the data on the GPU; see [Data path since the first run](#data-path-since-the-first-run). The measurements further down describe the first version.
 - **Calibration and test stay reserved.**
 
 ## What was built
@@ -74,6 +75,38 @@ The estimate scales the 3-tile runs linearly to all eligible fit and validation 
 
 GPU utilisation is not measured yet, because the test runs were too short. Comparing about 23 ms per real step with about 13 ms of pure GPU time, it is probably near 50%. Check it in the first long run with `srun --jobid=<id> --overlap nvidia-smi`. If it is below about 50%, prepare batches in a background thread (UT HPC asks for this). Width 96 and a 4–8 member ensemble together come to roughly 10 GPU-hours.
 
+## Data path since the first run
+
+The first run (job 4162250) took 48 minutes, of which 8 were spent reading 307,000 stands one by one from the shards, and three quarters of every batch was padding. Commit `9c10db88` changes how the data are read; the recipe is unchanged.
+
+| | First version | Since `9c10db88` |
+|---|---|---|
+| Loading | 455 s | 23–51 s from the cache (built once, 12 min on a CPU node, 17 GB in `runs/cache/`) |
+| Time per epoch, width 48 | 58 s | 29 s with random batches, 17 s with `--bucket-batches 50` |
+| Whole run | 48 min for 40 epochs | 19 min for 60 epochs |
+| RAM (MaxRSS) | 36 GiB | 3–8 GiB |
+| GPU memory | 1.1 GiB | 18 GiB resident (the data), 22 GiB peak |
+
+Checks on Rocket (jobs 4166978 and 4168100, 1 × A100-40g, `runs/2026-12-01_technical_v2_*`):
+- Two identical runs and a stop/resume run are bit-identical, with default options and with bucketed batches, cosine decay and averaged weights together.
+- The first run's best checkpoint scores 17.8567 pp through the new path against 17.8566 pp logged; the refitted scaler matches to 1e-8.
+
+Before starting several GPU jobs on a new set of stands, build the cache once on a CPU node:
+
+```bash
+sbatch -p main --gres=none --cpus-per-task=1 --mem=8G --time=00:30:00 rocket/jobs/train.sbatch --prepare-only \
+    --roster <training_roster.parquet> --cache-root /gpfs/helios/projects/sat2puu/runs/cache --run-dir /gpfs/helios/projects/sat2puu/runs/unused
+```
+
+A run with the settings used since batch 1 (about 20 minutes, `--mem=16G` is enough):
+
+```bash
+sbatch --time=00:50:00 rocket/jobs/train.sbatch \
+    --roster /gpfs/helios/projects/sat2puu/users/miamelan/prepared/national_release_vB6GKJlB/package/provenance/training_roster.parquet \
+    --cache-root /gpfs/helios/projects/sat2puu/runs/cache --bucket-batches 50 --ema-decay 0.9998 \
+    --max-epochs 60 --patience 60 --hidden 120 --seed 42 --run-dir /gpfs/helios/projects/sat2puu/runs/<date>_<name>
+```
+
 ## Rocket rules followed
 
 From docs.hpc.ut.ee:
@@ -127,6 +160,8 @@ Anyone in the project group can follow a running job without any setup:
 - **GPU types:** `pegasus` has 4 × `a100-40g`. Alternatives are `a100-80g`, `h200-141g` and `b200-180g`. `tesla` (V100) is not supported by this torch build.
 
 ## Next steps
+
+The current list is in the [experiment log](experiments.md#being-tested-next). The steps below are the plan as written before the first run.
 
 1. **First real run, mean48 with seed 42.** Submit from the code folder:
    ```bash

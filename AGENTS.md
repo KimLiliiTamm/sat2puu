@@ -34,6 +34,8 @@ training in groups of 4–8. The raw cell values of all chosen scenes are on Roc
 Training on Rocket (setup per person, data selection, checks done on 1 December 2026 and
 the first-run command) is in [Training on Rocket](docs/rocket_training.md). Train only on
 eligible rows of the verified release roster. Calibration and test stay reserved.
+Runs, results and the choices that follow from them are recorded in the
+[experiment log](docs/experiments.md); update it after each batch of runs.
 
 ## Archive and operations
 
