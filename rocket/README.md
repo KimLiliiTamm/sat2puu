@@ -144,12 +144,12 @@ Training reads the **national training roster** (`--roster training_roster.parqu
 
 The defaults follow the historical mean48 recipe:
 - AdamW: LR 1e-3 constant, weight decay 1e-3, grad clip 1.0, batch 128, float32.
-- Per-stand loss: `composition + 0.25·class_balance·dominant + 0.1·purity`.
+- Per-stand loss: `composition + 0.25·class_balance·dominant + 0.1·purity`, with the class balance scaled to mean 1 over the fit stands.
 - Model selection: the objective `half-L1 + 0.1·(1 − dominant fixed-7 macro-F1)` on validation, with an epoch cap of 40 and patience 10.
 
-The scaler uses mean and std over the fit stands' `mask=True` observations. Constant channels (the four finite fractions) get scale 1. It is stored in every checkpoint and in `scaler.json`.
+The scaler uses mean and std over the fit stands' `mask=True` observations. Constant channels (the four finite fractions) get scale 1, and scaled values are clipped to ±8. It is stored in every checkpoint and in `scaler.json`.
 
-Assumptions still to confirm are listed in each run's `run_history.json`.
+How the recipe was checked against the archive is listed in each run's `run_history.json` and in [Training on Rocket](../docs/rocket_training.md#recipe).
 
 ### Outputs (in `--run-dir`)
 

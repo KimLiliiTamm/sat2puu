@@ -36,15 +36,13 @@ Training reads `package/provenance/training_roster.parquet`. Each stand's cells 
 
 These are the defaults, following Osvald's historical mean48 recipe:
 - AdamW: LR 1e-3 constant, weight decay 1e-3, gradient clip 1.0, batch 128, float32.
-- Loss: `composition + 0.25·class_balance·dominant + 0.1·purity`, where class balance is `sqrt(median/count)` of the fit-set dominant classes, clipped to 0.5–3.
-- Model selection: validation every epoch on `half-L1 + 0.1·(1 − fixed-7 macro-F1 of the dominant head)`. The epoch cap is 40 (`--max-epochs`) and patience is 10 (`--patience`).
+- Loss: `composition + 0.25·class_balance·dominant + 0.1·purity`. Class balance is `sqrt(median/count)` of the tie-split fit-set dominant counts, clipped to 0.5–3 and then scaled so the per-stand weight averages 1 over the fit stands, as in the archived trainer. Without that scaling the effective dominant weight on the national fit set would be about 0.17 instead of 0.25.
+- Inputs: after the scaler, values are clipped to ±8, as in the archive.
+- Model selection: validation every epoch on `half-L1 + 0.1·(1 − fixed-7 macro-F1 of the dominant head)`, with half-L1 as a fraction. The epoch cap is 40 (`--max-epochs`) and patience is 10 (`--patience`). The archive used 20 and 128 at about 240 steps per epoch; here an epoch is about 2,100 steps, so 10 and 40 allow more optimizer steps than before.
 - The `log(50)` coverage feature is kept, as Osvald advised.
+- `strict_mixed_false_pure_rate` is the old tables' "false-pure in mixed stands": stands whose largest share of all seven is below 0.6, where the composition head gives one named species at least 0.8. `false_pure_rate_mixed` is a different purity-head diagnostic (purity > 0.5 where the largest named share is below 0.8) and is not comparable with the old tables.
 
-**Assumptions to confirm** (also written into every run's `run_history.json`):
-- class balance uses tie-split fit-set dominant counts
-- half-L1 in the objective is a fraction
-- patience is 10 with a cap of 40
-- "false pure" means purity >0.5 on stands whose largest named share is below 0.8
+These points were checked against the archived trainer on 1 December; the check is written into every run's `run_history.json`. Runs before that (the technical runs A–D) used the unscaled class balance and no clipping.
 
 ## Checks on 1 December 2026
 

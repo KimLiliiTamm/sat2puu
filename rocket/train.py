@@ -19,13 +19,14 @@ with --allow-pilot-roster, for synthetic test data.
 
 Recipe (Osvald, 30 Nov 2026): AdamW lr 1e-3 constant, weight decay 1e-3, grad clip 1.0, batch
 128 stands, float32. Loss per stand = composition + 0.25*class_balance*dominant + 0.1*purity,
-class_balance = sqrt(median/count) of the fit-set dominant classes, clipped to [0.5, 3].
+class_balance = sqrt(median/count) of the fit-set (tie-split) dominant classes, clipped to
+[0.5, 3], then scaled so its mean over the fit stands is 1 (as in the archived trainer).
 Validation every epoch; objective = half-L1 (fraction) + 0.1*(1 - fixed-7 macro-F1 of the
 dominant head); best-validation checkpoint kept, early stopping with patience.
 
 The scaler is fitted here: per-channel mean/std over mask=True observations of the fit stands,
-each valid cell-date observation weighted equally, scale 1 for constant channels. It is saved
-in every checkpoint together with the channel order.
+each valid cell-date observation weighted equally, scale 1 for constant channels; scaled values
+are clipped to +-8 (archive). It is saved in every checkpoint together with the channel order.
 
 Run from the repository root, e.g.
 
@@ -386,15 +387,17 @@ def fit_scaler(store, fit_index):
     std = np.sqrt(np.maximum(squares / count - mean ** 2, 0))
     scale = np.where(std < 1e-6, 1.0, std)
     return {"feature_names": list(FEATURE_NAMES), "mean": mean.tolist(), "std": std.tolist(),
-            "scale": scale.tolist(), "observations": int(count),
+            "scale": scale.tolist(), "observations": int(count), "clip": 8.0,
             "constant_channels_scale_1": [FEATURE_NAMES[k] for k in np.flatnonzero(std < 1e-6)]}
 
 
 def apply_scaler(store, scaler):
     mean = np.asarray(scaler["mean"], dtype=np.float32)
     scale = np.asarray(scaler["scale"], dtype=np.float32)
+    clip = scaler["clip"]  # archive recipe: scaled values clipped to +-8
     for i in range(len(store)):
-        store.x[i] = np.where(store.mask[i][..., None], (store.x[i] - mean) / scale, 0).astype(np.float32)
+        scaled = np.clip((store.x[i] - mean) / scale, -clip, clip)
+        store.x[i] = np.where(store.mask[i][..., None], scaled, 0).astype(np.float32)
 
 
 def collate(store, indices):
@@ -419,10 +422,12 @@ def priors_and_class_weights(y_fit):
     y = torch.from_numpy(y_fit).double()
     dominant, purity = targets_from_composition(y)
     composition_prior = y.mean(0)
-    dominant_prior = dominant.mean(0)
     counts = dominant.sum(0)  # tie-split dominant mass per class
     median = counts.median()
     weights = torch.sqrt(median / counts.clamp_min(1e-12)).clamp(0.5, 3.0)
+    # as in the archive: per-stand balance has mean 1 over the fit stands, so 0.25 stays the dominant weight
+    weights = weights / (dominant @ weights).mean()
+    dominant_prior = (dominant * (dominant @ weights)[:, None]).mean(0)  # archive: balance-weighted prior
     return {"composition_prior": (composition_prior / composition_prior.sum()).float().tolist(),
             "dominant_prior": (dominant_prior / dominant_prior.sum()).float().tolist(),
             "purity_prior": float(purity.mean()),
@@ -458,14 +463,20 @@ def validation_metrics(y, composition, dominant, purity):
     pure_target = (named_max >= 0.8).astype(np.float64)
     p = np.clip(purity.astype(np.float64), 1e-7, 1 - 1e-7)
     mixed = named_max < 0.8
+    # the old tables' "false-pure in mixed stands": largest of all seven shares < 0.6, and the
+    # composition head puts >= 0.8 on one named species
+    strict_mixed = y.max(axis=1) < 0.6
+    false_concentration = composition[strict_mixed, :-1].max(axis=1) >= 0.8
     return {"half_l1": half_l1, "half_l1_pp": 100 * half_l1,
             "mae_pp": float(100 * np.abs(error).mean()),
             "dominant_macro_f1": dominant_f1, "dominant_accuracy": dominant_accuracy,
             "composition_argmax_macro_f1": argmax_f1, "composition_argmax_accuracy": argmax_accuracy,
             "purity_bce": float(-(pure_target * np.log(p) + (1 - pure_target) * np.log(1 - p)).mean()),
             "false_pure_rate_mixed": float((purity[mixed] > 0.5).mean()) if mixed.any() else None,
+            "strict_mixed_false_pure_rate": float(false_concentration.mean()) if strict_mixed.any() else None,
             "objective": half_l1 + 0.1 * (1 - dominant_f1),
-            "validation_stands": int(len(y)), "non_tied_stands": int(unique.sum()), "mixed_stands": int(mixed.sum())}
+            "validation_stands": int(len(y)), "non_tied_stands": int(unique.sum()), "mixed_stands": int(mixed.sum()),
+            "strict_mixed_stands": int(strict_mixed.sum())}
 
 
 def evaluate(model, store, indices, batch_size, device):
@@ -658,10 +669,14 @@ def main(argv=None):
                   "torch": torch.__version__, "torch_cuda": torch.version.cuda, "device": str(device),
                   "gpu": torch.cuda.get_device_name(device) if device.type == "cuda" else None,
                   "data": data_record, "model": setup["model_spec"], "started": now(),
-                  "assumptions_to_confirm": ["class balance uses fit-set dominant-class counts (tie-split)",
-                                             "half-L1 in the objective is a fraction (0-1)",
-                                             "patience default 10 with epoch cap 40",
-                                             "false pure = purity > 0.5 on stands whose largest named share < 0.8"]}
+                  "recipe_checked_against_archive": [
+                      "class balance: tie-split fit-set dominant counts, sqrt(median/count) clipped 0.5-3, then "
+                      "scaled so the per-stand weight has mean 1 over the fit stands",
+                      "half-L1 in the objective is a fraction (0-1)",
+                      "patience 10 with epoch cap 40 (archive: 20 and 128 at about 240 steps per epoch)",
+                      "scaled inputs clipped to +-8",
+                      "strict_mixed_false_pure_rate is the old tables' metric; false_pure_rate_mixed is a "
+                      "purity-head diagnostic and not comparable"]}
     history_path = run_dir / "run_history.json"
     history = json.loads(history_path.read_text(encoding="utf-8")) if history_path.exists() else []
     history.append(run_record)
