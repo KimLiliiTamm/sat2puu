@@ -200,9 +200,9 @@ A per-stand confidence is also feasible: an expected-error estimate from the mod
 
 ## Open decisions and next steps
 
-1. Width (384, or 256 as the smaller option, with one extra layer per stage) and ensemble size: team decisions; the tables above are the evidence. Cell coverage and compact inputs are what the launcher uses. The size study was done at width 192 without the extra layers; the first two seeds of the deeper network gain as much from averaging as before.
-2. A one-command launcher for the final ensemble (`rocket/jobs/ensemble.sbatch`, scoring with `rocket/predict.py`); its settings are placeholders until the decisions are made.
-3. Then, on the final model or ensemble: the correction fitted on the calibration stands with a false-pure budget chosen by the team, and one scoring on the test stands.
+1. The final ensemble uses width 384 with one extra hidden layer per stage, compact inputs and cell coverage (width chosen by Osvald on 1 December from the tables above). It is ready to launch: [Training on Rocket, the final ensemble](rocket_training.md#the-final-ensemble).
+2. Ensemble size is a team decision. The size study (width 192, without the extra layers) gives 0.15 pp for going from two to four members and 0.07 pp for four to eight; members can be added later without retraining the first ones.
+3. Then, on the final ensemble: the correction fitted on the calibration stands with a false-pure budget chosen by the team, and one scoring on the test stands.
 
 ## Caveats
 

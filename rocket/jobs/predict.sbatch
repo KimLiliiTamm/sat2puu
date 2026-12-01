@@ -1,5 +1,6 @@
 #!/bin/bash
-# Validation metrics of finished runs, alone and averaged (rocket/predict.py), on CPU.
+# Validation metrics of finished runs, alone and averaged (rocket/predict.py). On a GPU the data are
+# loaded once and a member takes a few seconds; the whole job is about a minute.
 # Give one ensemble folder and how many members it must have, or several run folders:
 #     sbatch rocket/jobs/predict.sbatch /gpfs/helios/projects/sat2puu/runs/<ENSEMBLE> 4
 #     sbatch rocket/jobs/predict.sbatch <run folder> <run folder> ...
@@ -7,10 +8,11 @@
 # Results go to <first argument>/validation/ (metrics.json, predictions.npz) and to the job log.
 #SBATCH --job-name=sat2puu-predict
 #SBATCH --account=lt
-#SBATCH --partition=main
-#SBATCH --cpus-per-task=8
-#SBATCH --mem=32G
-#SBATCH --time=01:00:00
+#SBATCH --partition=gpu
+#SBATCH --gres=gpu:a100-40g:1
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=24G
+#SBATCH --time=00:20:00
 #SBATCH --output=/gpfs/helios/projects/sat2puu/runs/slurm_logs/%x-%j.out
 
 set -euo pipefail

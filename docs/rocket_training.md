@@ -5,7 +5,7 @@
 **Status:**
 - **Loader and checkpoint acceptance passed** on the final release (`national_release_vB6GKJlB`, manifest SHA-256 `54e67a6f202e8360322f414cc1fccb2e3c4a9fb0b47bad0ed005c4c559f29fab`). Mia verified the release.
 - Training on the A100 is bit-for-bit reproducible, and a mid-epoch cancel followed by `--resume` continues exactly.
-- **The first real run and a first batch of comparison runs are done** (1 December, Osvald). Results, choices and reasons are in the [experiment log](experiments.md).
+- **The comparison runs are done and the final ensemble is ready to launch** (1 December, Osvald): [The final ensemble](#the-final-ensemble). Results, choices and reasons are in the [experiment log](experiments.md).
 - Since commit `9c10db88` the trainer reads a training cache and keeps the data on the GPU; see [Data path since the first run](#data-path-since-the-first-run). The measurements further down describe the first version.
 - **Calibration and test stay reserved.**
 
@@ -18,7 +18,9 @@
 | [`rocket/gpu_check.py`](../rocket/gpu_check.py) | torch, CUDA and GPU info; model on GPU versus CPU; synthetic worst-case speed and memory |
 | [`rocket/compare_runs.py`](../rocket/compare_runs.py) | Compares the final weights and epoch metrics of two runs |
 | [`rocket/fake_tiles.py`](../rocket/fake_tiles.py) | Synthetic tiles and a national-style roster, for tests without real data |
-| [`rocket/jobs/*.sbatch`](../rocket/jobs/) | Slurm jobs: `gpu_check` (GPU), `check_tiles` (CPU), `train` (GPU) |
+| [`rocket/predict.py`](../rocket/predict.py) | Validation predictions and metrics of finished runs, alone and averaged as an ensemble |
+| [`rocket/cell_coverage.py`](../rocket/cell_coverage.py) | Share of every 20 m cell inside its stand polygon (the per-cell input of the current models) |
+| [`rocket/jobs/`](../rocket/jobs/) | Slurm jobs: `gpu_check` (GPU), `check_tiles` (CPU), `train` (GPU), `ensemble` (GPU array, settings in `ensemble_settings.sh`, checks in `ensemble_check.sh`), `predict` (GPU) |
 
 Setup, flags and outputs are in the [Rocket guide](../rocket/README.md#training-on-rocket).
 
@@ -165,9 +167,35 @@ Anyone in the project group can follow a running job without any setup:
 - **The OnDemand web terminal disconnects after idle time.** This never affects submitted jobs, but rerun the session settings (`export UV_CACHE_DIR=...; umask 002`) in a new tab.
 - **GPU types:** `pegasus` has 4 × `a100-40g`. Alternatives are `a100-80g`, `h200-141g` and `b200-180g`. `tesla` (V100) is not supported by this torch build.
 
+## The final ensemble
+
+Settings: [`rocket/jobs/ensemble_settings.sh`](../rocket/jobs/ensemble_settings.sh). Width 384, one extra hidden layer per stage, compact inputs, cell coverage; every member stops eight epochs after the best epoch of its averaged weights and keeps that epoch. Members differ only in seed. Why these settings: [experiment log](experiments.md).
+
+From your code folder on Rocket, with the code at the current `main` and the environment set up as above:
+
+```bash
+bash rocket/jobs/ensemble_check.sh 4                  # looks at files and asks Slurm; submits and computes nothing
+sbatch --array=0-3 rocket/jobs/ensemble.sbatch        # members 0 to 3, one A100-40g each
+```
+
+- **Time and cost:** about 30 minutes per member (74 s per epoch, about 23 epochs), 24 GiB of GPU memory, about €0.27 per member.
+- **Following it:** `squeue -u $USER`; logs in `runs/slurm_logs/sat2puu-member-<job>_<member>.out`; run folders `runs/ensemble_2026-12_w384/member_NN_seedS/`.
+- **If a member fails or runs out of time,** submit it again (`--array=<its number>`): it continues from its last checkpoint. A member that has finished exits within a minute.
+- **More members later:** another range, for example `--array=4-7`.
+
+When all have finished, score them alone and averaged (about a minute on a GPU):
+
+```bash
+sbatch rocket/jobs/predict.sbatch /gpfs/helios/projects/sat2puu/runs/ensemble_2026-12_w384 4
+```
+
+This writes `runs/ensemble_2026-12_w384/validation_4/metrics.json` and `predictions.npz` (every member, and the average of the first 1, 2, 3 and 4), and refuses to run if a member is missing or unfinished. A single width-384 run scored 15.04 pp on validation; four averaged should land near 14.7 (an estimate from the size study at width 192, not yet measured). Calibration and test stands are not read by any of these jobs.
+
+The launcher was run end to end on 1 December with two members of one epoch each (jobs 4193863–4193865, `runs/launcher_test_2026-12-01`): check, training, a second submission that found the members finished, and scoring.
+
 ## Next steps
 
-The current list is in the [experiment log](experiments.md#being-tested-next). The steps below are the plan as written before the first run.
+The current list is in the [experiment log](experiments.md#open-decisions-and-next-steps). The steps below are the plan as written before the first run.
 
 1. **First real run, mean48 with seed 42.** Submit from the code folder:
    ```bash
