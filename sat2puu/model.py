@@ -68,7 +68,7 @@ class OpticalCompositionModel(nn.Module):
     No registry context, annual embedding, height, region or coordinates enter.
     """
     def __init__(self, arm, composition_prior, dominant_prior=None, purity_prior=.5,
-                 hidden=None, heads=4):
+                 hidden=None, heads=4, cell_inside=False):
         super().__init__()
         if arm not in ARMS:
             raise ValueError(arm)
@@ -78,6 +78,9 @@ class OpticalCompositionModel(nn.Module):
         if not 0 <= purity_prior <= 1:
             raise ValueError("purity_prior must be a train-only probability")
         self.arm, self.hidden, self.heads = arm, hidden, heads
+        # Optional: each cell says whether it lies wholly inside the stand polygon (1) or only
+        # its center does (0, an edge cell). Off by default; earlier checkpoints have no such input.
+        self.cell_inside = cell_inside
         #18 normalized optical values +18 visibility flags +5 actual DOY features.
         self.observation = nn.Sequential(nn.Linear(41, hidden), nn.GELU(),
                                          nn.Linear(hidden, hidden), nn.GELU())
@@ -85,8 +88,11 @@ class OpticalCompositionModel(nn.Module):
             self.qkv = nn.Linear(hidden, 3 * hidden)
             self.attention_out = nn.Linear(hidden, hidden)
             self.temporal_norm = nn.LayerNorm(hidden)
-        self.cell = nn.Sequential(nn.Linear(hidden, hidden), nn.GELU())
-        self.stand = nn.Sequential(nn.Linear(2 * hidden + 2, hidden), nn.GELU())
+        self.cell = nn.Sequential(nn.Linear(hidden + int(cell_inside), hidden), nn.GELU())
+        self.stand = nn.Sequential(nn.Linear(2 * hidden + 2 + int(cell_inside), hidden), nn.GELU())
+        if cell_inside:
+            # Weight of an edge cell in the pooling over cells, sigmoid(3) = 0.95 at the start.
+            self.edge_weight = nn.Parameter(torch.tensor(3.0))
         self.composition_head = nn.Linear(hidden, 7)
         self.dominant_head = nn.Linear(hidden, 7)
         self.purity_head = nn.Linear(hidden, 1)
@@ -119,14 +125,28 @@ class OpticalCompositionModel(nn.Module):
             h = self.temporal_norm(h + self.attention_out(attended))
         return torch.where(mask[..., None], h, torch.zeros_like(h))
 
-    def forward(self, x, mask, dates, return_aux=False):
+    def forward(self, x, mask, dates, return_aux=False, inside=None):
         h = self._encode(x, mask, dates)
         present = mask.any(2)
-        h = self.cell(h.sum(2) / mask.sum(2).clamp_min(1)[..., None])
+        h = h.sum(2) / mask.sum(2).clamp_min(1)[..., None]
+        if self.cell_inside:
+            if inside is None or inside.shape != present.shape:
+                raise ValueError("inside[B,P] required by a model built with cell_inside")
+            flag = inside.to(x.dtype)
+            h = self.cell(torch.cat((h, flag[..., None]), -1))
+        else:
+            h = self.cell(h)
         h = torch.where(present[..., None], h, torch.zeros_like(h))
         count = present.sum(1).clamp_min(1)[:, None]
-        mean = h.sum(1) / count
-        variance = (h.square().sum(1) / count - mean.square()).clamp_min(0)
+        if self.cell_inside:
+            # Edge cells count with a learned weight below 1; a stand of edge cells only is unaffected.
+            weight = (flag + (1 - flag) * self.edge_weight.sigmoid()) * present
+            total = weight.sum(1).clamp_min(1e-6)[:, None]
+            mean = (h * weight[..., None]).sum(1) / total
+            variance = ((h.square() * weight[..., None]).sum(1) / total - mean.square()).clamp_min(0)
+        else:
+            mean = h.sum(1) / count
+            variance = (h.square().sum(1) / count - mean.square()).clamp_min(0)
         # Subtract sqrt(eps): exact zero for zero variance; finite derivative.
         std = (variance + 1e-6).sqrt() - 1e-3
         # Padding-invariant coverage: fractions over observed date slots/cells.
@@ -134,6 +154,8 @@ class OpticalCompositionModel(nn.Module):
         observations = mask.sum((1, 2)).to(x.dtype)
         coverage = torch.stack((torch.log1p(present.sum(1).to(x.dtype)) / np.log(50),
                                 observations / (count[:, 0] * slots)), 1)
+        if self.cell_inside:  # share of the stand's observed cells that are wholly inside
+            coverage = torch.cat((coverage, ((flag * present).sum(1) / count[:, 0])[:, None]), 1)
         pooled = self.stand(torch.cat((mean, std, coverage), -1))
         observed = present.any(1)
         composition = self.composition_head(pooled).softmax(-1)

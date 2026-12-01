@@ -49,6 +49,7 @@ def write_tile(folder, tile_index, stands, max_cells, slots, shard_size, rng):
     in_test_cells = rng.random(stands) < 0.10
 
     rows = []
+    inside_flags = {}
     for shard_number, start in enumerate(range(0, stands, shard_size)):
         members = np.arange(start, min(start + shard_size, stands))
         p = int(cells[members].max())
@@ -60,7 +61,11 @@ def write_tile(folder, tile_index, stands, max_cells, slots, shard_size, rng):
             if stand % 97 == 5:
                 clear[:] = False  # a few stands without any valid observation
             spectrum = 0.08 + shares[stand] @ signature
-            values = spectrum + rng.normal(0, 0.02, size=(c, slots, 18)).astype(np.float32)
+            # cells not wholly inside the polygon (edge cells) are half the neighbouring stand
+            inside_flags[stand] = rng.random(c) < 0.5
+            neighbour = 0.08 + shares[(stand + 1) % stands] @ signature
+            cell_spectrum = np.where(inside_flags[stand][:, None], spectrum, 0.5 * (spectrum + neighbour))
+            values = cell_spectrum[:, None, :] + rng.normal(0, 0.02, size=(c, slots, 18)).astype(np.float32)
             values[..., 10:14] = np.abs(values[..., 10:14]) * 0.2
             values[..., 14:] = 1.0
             x[row, :c][clear] = values[clear]
@@ -84,6 +89,13 @@ def write_tile(folder, tile_index, stands, max_cells, slots, shard_size, rng):
     for k, species in enumerate(SPECIES):
         roster[f"share_{species}"] = shares[:, k]
     roster.to_parquet(folder / "pilot_roster.parquet", index=False)
+    # cell table like data/reference/cells_<tile>.parquet: a stand's rows are in its packed cell order
+    order = list(range(stands))[::-1]
+    reference = folder.parent / "reference"
+    reference.mkdir(exist_ok=True)
+    pd.DataFrame({"stand_id": np.concatenate([np.full(int(cells[s]), 1_000_000 * (tile_index + 1) + s) for s in order]),
+                  "full_inside": np.concatenate([inside_flags[s] for s in order])}).to_parquet(
+        reference / f"cells_{folder.name}.parquet", index=False)
     (folder / "pilot_info.json").write_text(json.dumps({"synthetic": True, "stands": stands}), encoding="utf-8")
     files = sorted(p for p in folder.rglob("*") if p.is_file() and p.name != "checksums.json")
     checksums = {str(p.relative_to(folder)).replace("\\", "/"): sha256_file(p) for p in files}
@@ -113,7 +125,7 @@ def main(argv=None):
 
 def write_national_roster(out, rng):
     """A synthetic training_roster.parquet shaped like the national split's (roles by whole group)."""
-    roster = pd.concat([pd.read_parquet(p) for p in sorted(out.glob("*/pilot_roster.parquet"))], ignore_index=True)
+    roster = pd.concat([pd.read_parquet(p) for p in sorted(out.glob("FAKE*/pilot_roster.parquet"))], ignore_index=True)
     roster = roster.drop(columns=["role", "group_id"])
     number = roster["stand_id"].astype(int)
     roster["group_id"] = ("splitgroup_" + (number // 2).astype(str)).astype("string")

@@ -465,9 +465,68 @@ class StandData:
         self.dates = torch.from_numpy(table["dates"]).to(device)
         self.y = torch.from_numpy(self.y_numpy).to(device)
         self.mean = self.scale = self.clip = None  # set by use_scaler
+        self.inside = None  # set by load_inside
+        self.folder = folder
 
     def __len__(self):
         return len(self.ids)
+
+    def load_inside(self, cells_dir):
+        """Per-cell flag `wholly inside the polygon`, from cells_<tile>.parquet (column full_inside).
+
+        A stand's cells are packed in the order of its rows in that table. Returns the share of
+        inside cells and a checksum of the flags for the run record.
+        """
+        flags = np.zeros(self.empty, dtype=bool)
+        offset = pd.Series((np.cumsum(self.count_numpy) - self.count_numpy), index=self.ids)
+        expected = pd.Series(self.count_numpy, index=self.ids)
+        for tile in pd.unique(self.tiles):
+            cells = pd.read_parquet(Path(cells_dir) / f"cells_{tile}.parquet", columns=["stand_id", "full_inside"])
+            cells["stand_id"] = cells["stand_id"].astype(str)
+            cells = cells[cells["stand_id"].isin(set(self.ids[self.tiles == tile]))]
+            found = cells["stand_id"].value_counts()
+            wanted = expected[self.ids[self.tiles == tile]]
+            if len(found) != len(wanted) or not found.reindex(wanted.index).eq(wanted).all():
+                raise SystemExit(f"cells_{tile}.parquet does not match the packed cell counts")
+            position = cells["stand_id"].map(offset).to_numpy() + cells.groupby("stand_id", sort=False).cumcount().to_numpy()
+            flags[position] = cells["full_inside"].to_numpy(dtype=bool)
+        self.inside = torch.zeros(self.empty + 1, dtype=torch.bool, device=self.device)
+        self.inside[:-1] = torch.from_numpy(flags).to(self.device)
+        return float(flags.mean()), hashlib.sha256(flags.tobytes()).hexdigest()
+
+    def keep_one_date_per_window(self):
+        """Keep, for every stand, one date per ten-day window: the one with the most valid cells.
+
+        Windows are those of the scene choice: (day of year - 74) // 10, 24 from 15 March. Ties go
+        to the earlier date. The choice uses only the stand's own cells, so it is the same whichever
+        other stands are loaded. Every stand ends with 24 date slots; a window without a valid
+        cell stays empty.
+        """
+        windows = 24
+        stand_of_cell = torch.repeat_interleave(torch.arange(len(self), device=self.device), self.count)
+        valid = torch.zeros(self.dates.shape, dtype=torch.float32, device=self.device)
+        valid.index_add_(0, stand_of_cell, self.mask[:-1].float())            # valid cells per stand and date
+        # counts are whole numbers up to 128, so this is exact: most valid cells first, then the earlier slot
+        score = valid * 64 - torch.arange(valid.shape[1], device=self.device)
+        window = torch.where(torch.isnan(self.dates), -1, ((self.dates - 74) // 10).clamp(0, windows - 1)).long()
+        chosen = torch.zeros((len(self), windows), dtype=torch.long, device=self.device)
+        seen = torch.zeros((len(self), windows), dtype=torch.bool, device=self.device)
+        for w in range(windows):
+            in_window = window == w
+            best = torch.where(in_window, score, -1e9).argmax(1)
+            chosen[:, w] = best
+            seen[:, w] = in_window.any(1) & (valid.gather(1, best[:, None])[:, 0] > 0)
+        x = torch.zeros((self.empty + 1, windows, 18), dtype=torch.float16, device=self.device)
+        mask = torch.zeros((self.empty + 1, windows), dtype=torch.bool, device=self.device)
+        for start in range(0, self.empty, 500_000):
+            stop = min(start + 500_000, self.empty)
+            slot = chosen[stand_of_cell[start:stop]]
+            x[start:stop] = self.x[start:stop].gather(1, slot[..., None].expand(-1, -1, 18))
+            mask[start:stop] = self.mask[start:stop].gather(1, slot) & seen[stand_of_cell[start:stop]]
+        self.x, self.mask = x, mask
+        self.dates = torch.where(seen, self.dates.gather(1, chosen), float("nan"))
+        self.slots = torch.full_like(self.slots, windows)
+        return float(seen.float().sum(1).mean())
 
     def fit_scaler(self, fit_index):
         """Moments over observed fit cell-dates only (equal weight per observation)."""
@@ -499,7 +558,7 @@ class StandData:
         self.clip = scaler["clip"]  # archive recipe: scaled values clipped to +-8
 
     def batch(self, index):
-        """Scaled x, mask, dates and shares for these stands, padded to the largest stand among them."""
+        """Scaled x, mask, dates, shares and (if loaded) inside flags for these stands, padded to the largest stand."""
         index = torch.as_tensor(index, device=self.device)
         count = self.count[index]
         cells, slots = int(count.max()), int(self.slots[index].max())
@@ -507,7 +566,8 @@ class StandData:
         cell = torch.where(position[None] < count[:, None], self.offset[index][:, None] + position[None], self.empty)
         mask = self.mask[cell, :slots]
         scaled = ((self.x[cell, :slots].float() - self.mean) / self.scale).clamp(-self.clip, self.clip)
-        return torch.where(mask[..., None], scaled, 0), mask, self.dates[index, :slots], self.y[index]
+        inside = None if self.inside is None else self.inside[cell]
+        return torch.where(mask[..., None], scaled, 0), mask, self.dates[index, :slots], self.y[index], inside
 
 
 def epoch_batches(fit_index, count, seed, epoch, batch_size, bucket_batches):
@@ -599,8 +659,8 @@ def evaluate(model, data, batches):
     outputs = {"composition": [], "dominant": [], "purity": []}
     with torch.inference_mode():
         for index in batches:
-            x, mask, dates, _ = data.batch(index)
-            composition, aux = model(x, mask, dates, return_aux=True)
+            x, mask, dates, _, inside = data.batch(index)
+            composition, aux = model(x, mask, dates, return_aux=True, inside=inside)
             outputs["composition"].append(composition.float().cpu().numpy())
             outputs["dominant"].append(aux["dominant"].float().cpu().numpy())
             outputs["purity"].append(aux["purity"].float().cpu().numpy())
@@ -642,6 +702,20 @@ def save_checkpoint(path, model, average, optimizer, progress, setup):
     os.replace(temporary, path)
 
 
+def write_final(run_dir, average, progress, setup):
+    """The one file to predict with: the averaged weights of the last epoch when --ema-decay is on
+    (no choice made on validation), otherwise the best-validation trained weights."""
+    if average is not None:
+        final = {"model": average.state_dict(), "weights": f"running average of the weights after epoch {progress['epoch'] - 1}"}
+    else:
+        final = {"model": torch.load(run_dir / "best.pt", map_location="cpu", weights_only=False)["model"],
+                 "weights": f"trained weights of the best validation epoch {progress['best_epoch']}"}
+    path = run_dir / "model_final.pt"
+    temporary = path.with_name(path.name + ".tmp")
+    torch.save({"format": CHECKPOINT_FORMAT, **final, **{k: setup[k] for k in ("scaler", "priors", "config", "model_spec", "data")}}, temporary)
+    os.replace(temporary, path)
+
+
 # ----------------------------------------------------------------------------- main
 
 def parse_args(argv=None):
@@ -670,6 +744,11 @@ def parse_args(argv=None):
     data.add_argument("--cache-root", help="folder for the training cache of the selected stands "
                       "(default: `cache` next to the run folder); built on first use, then reused")
     data.add_argument("--prepare-only", action="store_true", help="build the training cache (a CPU job) and stop")
+    data.add_argument("--cells-dir", help="folder with cells_<tile>.parquet; gives every cell the flag `wholly inside the "
+                      "polygon` as a model input and lets the model weight edge cells lower (changes the model's inputs)")
+    data.add_argument("--one-date-per-window", action="store_true",
+                      help="per stand keep one date per ten-day window, the one with the most valid cells (at most 24 "
+                           "dates instead of every chosen scene; changes the model's inputs)")
     run = parser.add_argument_group("run")
     run.add_argument("--run-dir", required=True)
     run.add_argument("--resume", action="store_true", help="continue from <run-dir>/last.pt")
@@ -729,11 +808,13 @@ def main(argv=None):
         saved_config = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
         for key in ("tiles_root", "data_root", "tiles", "roster", "seed", "hidden", "batch_size", "bucket_batches", "lr",
                     "lr_schedule", "ema_decay", "max_epochs", "weight_decay", "grad_clip", "dominant_weight", "purity_weight",
+                    "cells_dir", "one_date_per_window",
                     "technical_split", "max_stands",
                     "eligible_column", "stage_column", "allowed_stages", "protected_column", "allow_pilot_roster",
                     "exclude_ids"):
-            if saved_config.get(key) != getattr(args, key):
-                raise SystemExit(f"--resume with a different {key}: {getattr(args, key)!r} vs saved {saved_config.get(key)!r}")
+            saved = saved_config.get(key, False if key == "one_date_per_window" else None)  # absent in older runs
+            if saved != getattr(args, key):
+                raise SystemExit(f"--resume with a different {key}: {getattr(args, key)!r} vs saved {saved!r}")
     else:
         if run_dir.exists() and any(run_dir.iterdir()):
             raise SystemExit(f"{run_dir} already exists and is not empty; choose a new --run-dir or use --resume")
@@ -762,6 +843,11 @@ def main(argv=None):
     log(f"Selected {len(selected):,} of {len(roster):,} roster rows from {len(tiles)} tile(s); loading the cache {folder}")
     data = StandData(folder, selected, device)
     kept = data.kept
+    if args.one_date_per_window:
+        ledger["mean_dates_kept_per_stand"] = round(data.keep_one_date_per_window(), 2)
+    if args.cells_dir:
+        share, ledger["inside_flags_sha256"] = data.load_inside(args.cells_dir)
+        ledger["inside_cell_share"] = round(share, 4)
     ledger["load_seconds"] = round(time.perf_counter() - load_started, 1)
     ledger["no_valid_observation"] = data.no_observation
     roles = kept["role"].to_numpy()
@@ -804,7 +890,7 @@ def main(argv=None):
     # Model and optimizer.
     def new_model():
         return OpticalCompositionModel("optical_mean", priors["composition_prior"], priors["dominant_prior"],
-                                       priors["purity_prior"], hidden=args.hidden).to(device)
+                                       priors["purity_prior"], hidden=args.hidden, cell_inside=bool(args.cells_dir)).to(device)
 
     torch.manual_seed(args.seed)
     model = new_model()
@@ -817,6 +903,7 @@ def main(argv=None):
     class_weights = torch.tensor(priors["class_balance_weights"], dtype=torch.float32, device=device)
     setup = {"scaler": scaler, "priors": priors, "config": vars(args), "data": data_record,
              "model_spec": {"arm": "optical_mean", "hidden": args.hidden, "coverage_cell_scale": "log(50)",
+                            "cell_inside": bool(args.cells_dir), "one_date_per_window": args.one_date_per_window,
                             "parameters": model.parameter_counts()}}
     progress = {"epoch": 0, "step_in_epoch": 0, "global_step": 0, "best_objective": None, "best_epoch": None,
                 "epochs_without_improvement": 0, "finished": False,
@@ -830,6 +917,8 @@ def main(argv=None):
         set_rng_state(checkpoint["rng"])
         log(f"Resumed at epoch {progress['epoch']}, step {progress['step_in_epoch']} (global step {progress['global_step']})")
         if progress["finished"]:
+            if not (run_dir / "model_final.pt").exists():
+                write_final(run_dir, average, progress, setup)
             log("This run had already finished; nothing to do")
             return 0
 
@@ -850,7 +939,9 @@ def main(argv=None):
                       ("inputs stored as float16 in the training cache", True),
                       (f"batches bucketed by cell count in chunks of {args.bucket_batches}", bool(args.bucket_batches)),
                       ("cosine learning-rate decay", args.lr_schedule == "cosine"),
-                      (f"hidden width {args.hidden}", args.hidden != 48)) if differs]}
+                      (f"hidden width {args.hidden}", args.hidden != 48),
+                      ("inside-cell flag as a model input with learned edge-cell weight", bool(args.cells_dir)),
+                      ("one date per ten-day window per stand", args.one_date_per_window)) if differs]}
     history_path = run_dir / "run_history.json"
     history = json.loads(history_path.read_text(encoding="utf-8")) if history_path.exists() else []
     history.append(run_record)
@@ -876,12 +967,12 @@ def main(argv=None):
         epoch_started = time.perf_counter()
         window_loss, window_steps, window_started = 0.0, 0, time.perf_counter()
         while progress["step_in_epoch"] < steps_per_epoch:
-            x, mask, dates, y = data.batch(batches[progress["step_in_epoch"]])
+            x, mask, dates, y, inside = data.batch(batches[progress["step_in_epoch"]])
             rate = learning_rate(args, progress["global_step"], total_steps)
             for group in optimizer.param_groups:
                 group["lr"] = rate
             optimizer.zero_grad(set_to_none=True)
-            prediction, aux = model(x, mask, dates, return_aux=True)
+            prediction, aux = model(x, mask, dates, return_aux=True, inside=inside)
             loss, terms = recipe_loss(prediction, aux, y, class_weights, args.dominant_weight, args.purity_weight)
             if not torch.isfinite(loss):
                 raise SystemExit(f"Non-finite loss at epoch {epoch}, step {progress['step_in_epoch']}")
@@ -955,6 +1046,7 @@ def main(argv=None):
                         "peak_rss_gib": peak_rss_gib(),
                         "peak_gpu_gib": torch.cuda.max_memory_allocated(device) / 2 ** 30 if device.type == "cuda" else None})
     write_json(history_path, history)
+    write_final(run_dir, average, progress, setup)
     log(f"Done. Best epoch {progress['best_epoch']} with objective {progress['best_objective']:.5f}; checkpoints in {run_dir}")
     return 0
 
