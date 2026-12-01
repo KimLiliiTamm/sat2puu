@@ -37,7 +37,7 @@ Its Ridge/RF fits are teaching baselines, not a replacement for the existing NN.
 - `scripts/`: the Rocket data pipeline. `00_labels.py` builds stand labels from the forest register, `01_scenes.py` chooses scenes and cells, `02_download.py` downloads the scenes and extracts cell values.
 - `rocket/`: [dataset guide](rocket/README.md), package tool and data checks.
 - `metsaregister_check/`: [checks of the forest register WFS](metsaregister_check/README.md).
-- `docs/`: [data](docs/data.md), [model](docs/model.md), [architecture choice](docs/architecture_choice.md), [SR2 comparison with Liis's recipe](docs/benchmark.md), [research findings](docs/research.md), [training on Rocket: setup, checks and results](docs/rocket_training.md).
+- `docs/`: [data](docs/data.md), [national training data guide](docs/training_data.md), [model](docs/model.md), [architecture choice](docs/architecture_choice.md), [SR2 comparison with Liis's recipe](docs/benchmark.md), [research findings](docs/research.md), [training on Rocket: setup, checks and results](docs/rocket_training.md).
 
 The **26.6 MB data ZIP is a Release asset**, outside Git history. It contains 1,400 known
 seen development stands, 1,624 year views and small native examples. Models, partner
@@ -51,7 +51,10 @@ sharing it. Keep useful small outputs; clear huge tables and transient debug out
 Do not commit data, credentials or trained models. Full historical research and its
 Git branch remain in the original local working tree, not this clean team history.
 
-The [national training decisions](docs/national_training.md) and [Rocket dataset guide](rocket/README.md)
-describe how to prepare and verify the national dataset on shared GPFS before training.
-On 24 November 2026 the raw cell values of all chosen 2025 scenes are on Rocket. The
-roster, the packed training release and the training job come next.
+The [national training data guide](docs/training_data.md) describes the verified
+2025 release, its array format, eligibility and frozen split. Preparation policy
+is in the [national training decisions](docs/national_training.md) and
+[Rocket dataset guide](rocket/README.md). As of 1 December 2026, the release is
+verified and Henri's loader, reproducibility and checkpoint/restart tests have
+passed on it. Use [Training on Rocket](docs/rocket_training.md) for the first
+national run; calibration and test remain reserved.

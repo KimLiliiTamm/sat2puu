@@ -1,6 +1,6 @@
 # Training on Rocket: setup, checks and results
 
-1 December 2026 (Henri). This covers the CUDA loader, the training job and the checks before the first real run. The model is the unchanged mean48 in [`sat2puu/model.py`](../sat2puu/model.py). Data come from Mia's verified national release. Data preparation is described in [national training decisions](national_training.md) and the [Rocket guide](../rocket/README.md).
+1 December 2026 (Henri). This covers the CUDA loader, the training job and the checks before the first real run. The model is the unchanged mean48 in [`sat2puu/model.py`](../sat2puu/model.py). Data come from Mia's verified national release. Paths, array format, eligibility and the split are in the [national training data guide](training_data.md). Preparation policy is described in [national training decisions](national_training.md) and the [Rocket guide](../rocket/README.md).
 
 **Status:**
 - **Loader and checkpoint acceptance passed** on the final release (`national_release_vB6GKJlB`, manifest SHA-256 `54e67a6f202e8360322f414cc1fccb2e3c4a9fb0b47bad0ed005c4c559f29fab`). Mia verified the release.

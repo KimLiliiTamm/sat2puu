@@ -1,10 +1,10 @@
 # Preparing the national dataset on Rocket
 
-The first deliverable is a versioned dataset that independent model runs can read from shared storage. The CPU-only [package tool](dataset.py) seals a private roster and its artifacts, then rechecks the package at its destination. It can be run on a workstation with the same Python standard library. The raw cell values of all chosen scenes are already on Rocket. Packing them into per-stand tensors, CUDA training and restart are the next steps.
+The versioned dataset lets independent model runs read the same inputs from shared storage. The CPU-only [package tool](dataset.py) seals a private roster and its artifacts, then rechecks the package at its destination. It can be run on a workstation with the same Python standard library. The [national training data guide](../docs/training_data.md) describes the verified release and frozen split completed on 1 December 2026. Loader and checkpoint test results and the first national-run command are in [Training on Rocket](../docs/rocket_training.md).
 
 ## Start with the project data
 
-The team's Rocket project is `/gpfs/helios/projects/sat2puu`. On 24 November 2026 it holds:
+The team's Rocket project is `/gpfs/helios/projects/sat2puu`. Its source inventory on 24 November 2026 was:
 
 | Path | Content | Written by |
 |---|---|---|
@@ -12,7 +12,7 @@ The team's Rocket project is `/gpfs/helios/projects/sat2puu`. On 24 November 202
 | `data/raw/scl/` | SCL rasters of all 1,697 candidate scenes | `scripts/01_scenes.py` |
 | `data/raw/cells/<tile>/<scene>.npz` | Raw cell values of all 599 chosen scenes, 23.8 GB | `scripts/02_download.py` |
 | `data/raw/tiles/` | Source band files of the 323 rank 1 scenes, 328 GB. Rank 2 files were deleted after extraction. | `scripts/02_download.py` |
-| `data/processed/`, `data/splits/` | Empty. No roster, roles or packed release exist yet. | |
+| `data/processed/`, `data/splits/` | Empty in the 24 November inventory. The verified December release is under `users/miamelan/prepared/`; see the [data guide](../docs/training_data.md) for its path. | |
 
 Reuse the existing snapshot and polygon-to-cell work. Record the actual source filenames, versions, hashes, CRS and filter settings in the private release provenance. An available SCL window still needs an accepted finite spectral observation before it qualifies as optical support.
 
@@ -49,7 +49,7 @@ The 18 model channels (`FEATURE_NAMES` in `sat2puu/model.py`) follow from one fi
 
 The jobs so far ran under Slurm account `lt` on partition `main`. A GPU request needs a subtype, for example `--gres=gpu:tesla:1`; `sinfo -o "%P %G"` lists them. The system `python3` has numpy but no pyarrow or rasterio, so anything that reads Parquet or rasters needs the project environment (`uv run --no-sync`, as in `scripts/`).
 
-The [national training decisions](../docs/national_training.md) record the measured roster counts, label cross-checks and pending young-stand training choice. To reconstruct a label from a complete group of raw WFS elements, use `first_layer_percentages(stand_id, features, known_species=codebook)` from [registry_targets.py](../sat2puu/registry_targets.py). The result is a dictionary in percent. In the roster store `[percent[s] / 100 for s in species_order]`. An absent layer or a quarantined group has null shares.
+The [national training decisions](../docs/national_training.md) record the measured roster counts, label cross-checks and growth-stage policy. To reconstruct a label from a complete group of raw WFS elements, use `first_layer_percentages(stand_id, features, known_species=codebook)` from [registry_targets.py](../sat2puu/registry_targets.py). The result is a dictionary in percent. In the roster store `[percent[s] / 100 for s in species_order]`. An absent layer or a quarantined group has null shares.
 
 From the repository checkout on Rocket, inspect the existing shared reference inventory first:
 
