@@ -4,20 +4,22 @@ What has been run on the national release, what came out, and which choices foll
 
 All numbers are on the 38,335 eligible **validation** stands of `national_release_vB6GKJlB`. The reserved calibration and test stands have not been read by any run or analysis. "Share error" is half the summed absolute difference between predicted and registry shares (half-L1), in percentage points, averaged over stands. Predicting the fit-set average composition for every stand gives 56.9 pp.
 
-## State on 1 December 2026, evening
+## State on 1 December 2026, late evening
 
 | | Share error | Dominant species correct | False-pure in strict-mixed stands |
 |---|---:|---:|---:|
 | Old 26-member ensemble (on 25,163 stands unseen by earlier work) | 22.56 pp | 80.5 % | 2.9 % |
 | First national run, width 48, on those same stands | 18.11 pp | 83.9 % | 2.9 % |
 | First national run, width 48, all validation | 17.86 pp | 84.5 % | 2.7 % |
-| Width 48, 60 epochs, averaged weights | 17.31 pp | 85.4 % | 2.6 % |
 | Width 120, 60 epochs, averaged weights | 16.18 pp | 86.2 % | 2.5 % |
-| Widths 96 + 120 averaged (two members) | 16.06 pp | 86.5 % | 2.3 % |
-| Width 256 at its best epoch (26) | 15.94 pp | 86.4 % | 2.6 % |
-| Width 120 with the inside-cell flag, 60 epochs | 15.75 pp | 86.8 % | 2.5 % |
+| Width 192 with the inside-cell flag (eight seeds: 15.59–15.64) | 15.60 pp | 87.0 % | 2.3 % |
+| Width 192 with cell coverage instead of the flag (four seeds) | 15.46–15.52 pp | 87.0 % | 2.1–2.5 % |
+| Width 512 with the flag (one seed) | 15.42 pp | 87.0 % | 2.6 % |
+| Four seeds of width 192 with the flag, averaged | 15.26 pp | 87.3 % | 1.9 % |
+| Eight seeds averaged | 15.20 pp | 87.4 % | 1.9 % |
+| Eight seeds averaged, after the correction (penalty 1) | 14.74 pp | | 2.2 % |
 
-"Dominant species correct" uses the largest predicted share, on stands with a unique largest registry share. "False-pure" counts stands whose largest registry share is below 0.6 but where one named species is predicted at 0.8 or more.
+"Dominant species correct" uses the largest predicted share, on stands with a unique largest registry share. "False-pure" counts stands whose largest registry share is below 0.6 but where one named species is predicted at 0.8 or more. Single models are scored at the best epoch of their averaged weights.
 
 ## Working choices so far
 
@@ -28,10 +30,13 @@ These are what the next runs use. The final width, ensemble size and correction 
 - **Size-bucketed batches** (`--bucket-batches 50`). Reason: random batches are 74 % padding. At seed 137 the bucketed and the random-batch run end at 17.25 and 17.28 pp, and they agree in every stand-size class.
 - **Averaged weights** (`--ema-decay 0.9998`). Reason: validation error of the plain weights jumps by 0.3–0.5 pp between epochs; the averaged weights are smooth and end 0.2–0.3 pp below the best plain-weight epoch in every constant-rate run.
 - **Stop when the averaged weights stop improving and keep their best epoch** (`--stop-on-average`, commit `6c12aaaa`). Reason: wider models reach their best error earlier (width 256 at epoch 26, width 120 at epoch 53) and then drift up by 0.2–0.3 pp, so a fixed 60 epochs is unfair to them. The averaged curve is smooth, so choosing its best epoch on validation costs little.
-- **The inside-cell flag** (`--cells-dir`, commit `f067ced8`): every cell tells the model whether it lies wholly inside the polygon; edge cells are pooled with a learned weight. Reason: at width 120 and seed 42 it lowers the error from 16.18 to 15.75 pp, while the two baseline seeds differ by 0.01 pp. It changes the model's inputs: predicting a stand needs its polygon to flag the cells.
-- **No cosine decay for now.** At the same 40-epoch budget it ended at 18.14 pp, against 17.64 pp for constant rate with averaged weights.
-- **Width 192 as the working width, not settled.** Rule: the smallest width within about 0.15 pp of the best. See the width table below; 256 and 384 are being run with the inside-cell flag.
-- **No extra regularization at width 120 or below.** A sample of fit stands scores within 0.3 pp of validation there, so the model is not overfitting; dropout, label smoothing or mixup would add to the shrinkage toward the average that is already the main error. From width 144 up the error rises again after the best epoch, so one run with stronger weight decay (0.05 instead of 0.001) is being tried at width 256.
+- **A per-cell input from the polygon** (`--cells-dir`, commit `f067ced8`): every cell tells the model whether it lies wholly inside the polygon, and edge cells are pooled with a learned weight. At width 120 it lowers the error from 16.18 to 15.75 pp (seed 42) and from 16.19 to 15.76 (seed 137). It changes the model's inputs: predicting a stand needs its polygon.
+- **Cell coverage instead of the yes/no flag** (`--cell-coverage`, commit `0b1eddaf`): the share of each 20 m cell that lies inside the polygon (edge cells average 0.78), computed by `rocket/cell_coverage.py`; partly covered cells are pooled with a weight that falls with the uncovered share. On four seeds it beats the flag by 0.07–0.15 pp (0.11 on average), mostly in stands of 6–25 cells. It needs the polygon at prediction time, as the flag does.
+- **Compact inputs** (`--compact-inputs`, commit `0b1eddaf`): 14 optical values and 5 date features per observation. The other 22 of the original 41 inputs never varied: four 10 m finite-fraction channels are 1 for every accepted observation, and the 18 visibility flags only mattered in the old masked pretraining. With and without them the error is the same (15.60 pp both, difference −0.00 [−0.06, +0.05]).
+- **All chosen dates, not one per ten-day window.** `--one-date-per-window` (at most 24 dates per stand) is worse by 0.26 pp [0.19, 0.32] at width 120, in every stand-size class.
+- **No cosine decay, no stronger weight decay.** Cosine at the same 40-epoch budget ended at 18.14 pp against 17.64 for constant rate with averaged weights. Weight decay 0.05 instead of 0.001 at width 256 reached 15.67 pp after 80 epochs against 15.53 after 26.
+- **Width is not settled.** With the flag, each step up still helps a little: 192: 15.60, 256: 15.53, 384: 15.48, 512: 15.42 (table below). Wider models reach their best epoch sooner and then get worse, so the training time of a run grows less than the epoch time.
+- **No extra regularization at width 120 or below.** A sample of fit stands scores within 0.3 pp of validation there, so the model is not overfitting; dropout, label smoothing or mixup would add to the shrinkage toward the average that is already the main error.
 
 ## Runs
 
@@ -77,9 +82,66 @@ Batch 3, input options at width 120 (`runs/2026-12-01_b3_*`; 60 epochs):
 | Baseline, seed 42 (from batch 1) | 16.18 | 86.2 % |
 | Baseline, seed 137 | 16.19 | 86.2 % |
 | Inside-cell flag, seed 42 | 15.75 | 86.8 % |
-| Inside-cell flag, seed 137 | running; 15.92 at epoch 30, baseline 16.39 there | |
-| One date per ten-day window, seed 42 | running | |
-| Both options, seed 42 | running | |
+| Inside-cell flag, seed 137 | 15.76 | 86.6 % |
+| One date per ten-day window, seed 42 | 16.43 | 85.9 % |
+| Both options, seed 42 | 15.98 | 86.5 % |
+
+The flag helps in every stand-size class, most for stands of 11–20 cells (−0.5 to −0.6 pp).
+
+Batches 4 and 5, widths with the inside-cell flag and the new stopping rule (`runs/2026-12-01_b4_*`, `b5_*`; commit `6c12aaaa`). Averaged weights at their best epoch; "after the correction" is the cross-fitted correction below with penalty 1:
+
+| Width | Seed 42 | Seed 137 | After the correction | Best epoch | Seconds per epoch, A100 / H200 |
+|---:|---:|---:|---:|---:|---:|
+| 192 | 15.60 | 15.62 | 15.24 / 15.27 | 30 / 32 | 30 / 11.4 |
+| 256 | 15.53 | 15.53 | 15.19 / 15.18 | 26 / 23 | 36 / 14.4 |
+| 384 | 15.48 | 15.47 | 15.17 / 15.16 | 19 / 20 | 53 / 21.9 |
+| 512 | 15.42 | | 15.07 | 17 | – / 30.4 |
+
+- Eight seeds at width 192 span 15.59–15.64 (standard deviation 0.018), so differences of 0.05 pp between widths are real but small. From 192 to 512 the gain is 0.18 pp [0.13, 0.24] for seven times the parameters.
+- A run stops eight epochs after its best one. Width 192 trains for about 39 epochs, width 512 for 25, so a width-512 run takes about 1.7 times as long as a width-192 run.
+
+Batch 6, compact inputs and cell coverage at width 192 (`runs/2026-12-01_b6_*`; commit `0b1eddaf`):
+
+| Seed | Yes/no flag | Cell coverage | Difference |
+|---:|---:|---:|---:|
+| 42 | 15.60 | 15.52 | −0.08 |
+| 137 | 15.59 | 15.46 | −0.13 |
+| 271 | 15.58 | 15.51 | −0.07 |
+| 314 | 15.62 | 15.47 | −0.15 |
+
+- With compact inputs the flag runs score the same as the earlier full-input runs (15.60 against 15.60 at seed 42).
+- At seed 42 the gain from coverage sits in stands of 6–10 cells (−0.13 pp) and 11–25 cells (−0.21 pp); larger stands are unchanged. The 164 validation stands with at most five cells got worse (+1.4 pp), too few stands to judge from one seed.
+- Seeds 137, 271 and 314 of this table were trained five at a time on one H200 (see Cards and cost).
+
+## The ensemble study
+
+Plan with decision rules written before the runs finished: Osvald's local `reports/ensemble_study_2026-12-01/plan.md`. All members have width 192 and the inside-cell flag (`runs/study_w192_inside*`). Numbers are share error on validation; "corrected" applies the correction below (penalty 1), cross-fitted with one fixed fold assignment.
+
+| Setting | Uncorrected | Corrected |
+|---|---:|---:|
+| One member (mean of eight seeds) | 15.61 | 15.26 |
+| Two seeds averaged (mean over all pairs) | 15.38 | 14.97 |
+| Four seeds averaged (mean over all subsets) | 15.26 | 14.82 |
+| Eight seeds averaged | 15.20 | 14.74 |
+| Four widths averaged (120, 192, 256, 384; seed 42) | 15.20 | 14.77 |
+| Four county-fold members averaged | 15.31 | 14.89 |
+| Eight seeds, geometric instead of arithmetic mean | 15.08 | 14.71 |
+
+- **Size.** After the correction the error follows 14.67 + 0.59 / members: the second member brings 0.29 pp, members 3–4 together 0.15, members 5–8 together 0.07. Projected, not measured: 26 members would be about 0.05 below eight.
+- **County folds do not help.** Each member left out the fit stands of one county (Harju, Pärnu, Tartu, Ida-Viru). Their average is 0.05 pp [0.02, 0.08] worse than the same four seeds trained on everything (0.08 after the correction). The loss is the missing local data: outside those four counties the two ensembles are level (+0.02 [−0.02, +0.05]), and fold members disagree hardly more than seed members do.
+- **A county's own fit stands matter.** Without them the error on that county's validation stands rises by about 0.6 pp relative to the other counties (0.3 to 0.75 by county; the single-county figures are noisy). The model is tied to the region and season it was trained on, so these validation numbers hold for stands inside the trained area.
+- **Mixed widths** (one draw, one seed per width) are 0.05 pp better than four seeds of width 192 after the correction. About a third of that comes from better members; the rest comes from the width-120 member, which disagrees more with the others. Widths 192 to 384 are no more diverse among themselves than seeds are.
+- **Averaging rule.** The geometric mean is sharper before the correction and 0.03 pp better after it. Averaging first and correcting once (14.81) beats correcting each member and then averaging (14.87).
+- **What the plan's rules give:** same width, different seeds, arithmetic mean, one correction fitted on the average, and four members. Eight members are a further 0.07 pp better [0.05, 0.09]: a real difference, below the 0.1 pp bar that the plan set as worth a doubling. Size and setting remain the team's decision.
+- **Limits.** Everything here is at width 192 with the yes/no flag, on validation, with the correction cross-fitted inside validation. The correction lowers the share error by 0.36–0.46 pp and raises the false-pure rate (eight seeds: 1.9 % to 2.2 %). An independent recomputation and two reviews of the analysis confirmed the numbers and the outcome of the rules (Osvald's local `reports/ensemble_study_2026-12-01/`).
+
+## Cards and cost
+
+- **The training step no longer waits for the GPU** (commit `26a56958`). The trainer used to read values back from the GPU about 19 times per step. Without that an epoch at width 192 (compact inputs, coverage) takes 19 s instead of 27 s on an A100-40g and 9.3 s instead of 11.7 s on an H200, with bit-identical weights and metrics. All timings in the tables above are from before this change.
+- **One run per card:** an H200 or B200 is about twice as fast as an A100 and costs four times as much per hour, so a width-192 run costs about €0.12 on an A100 and €0.22 on an H200.
+- **Several runs on one large card** only pay with NVIDIA MPS started inside the job: five runs at once took 33–37 s per epoch each with the old step (1.6 times the throughput of one run alone, about €0.19 per run). Without MPS the processes take turns and four at once took 65 s per epoch each. Each process holds its own copy of the data on the card (about 24 GiB), so five fit on an H200.
+- `sbatch` wants the GPU type named: `--gres=gpu:a100-40g:1`, `gpu:h200-141g:1`, `gpu:b200-180g:1`.
+- All runs of 1 December together cost about €14.
 
 ## What the first run's errors look like
 
@@ -90,11 +152,11 @@ From the saved validation predictions (scripts and results in `reports/mean48_s4
 - **Predictions are pulled toward the average.** Where the registry's dominant share averages 0.97 the model predicts 0.87, and 3.2 of the 17.9 pp are shares given to species the registry lists as absent.
 - **Mature stands and rare groups.** Stage Y: 20.8 pp against 15.2 for stage K. Dominant-species recall: pine 90 %, birch 88 %, spruce 81 %, grey alder 81 %, black alder 66 %, aspen 63 %, other 48 %; missed broadleaves mostly go to birch. Reweighting classes only moves errors between birch, grey alder and the rarer groups.
 - **Labels age.** Stands inventoried in 2022 score about 2.8 pp worse than those of 2025 after controls, with three times as many very large errors, as expected if some stands changed since the inventory.
-- **The random split does not flatter the numbers.** Within a stand-size class, having a fit stand nearby does not lower the error.
+- **A fit stand next door does not help.** Within a stand-size class, having a fit stand nearby does not lower the error. A whole county of fit stands does: see the ensemble study above.
 
 ## A correction after training
 
-One threshold per species plus one global power applied to the predicted shares (subtract, clip at zero, renormalize, raise to the power, renormalize), fitted for share error plus a penalty on false-pure calls. Cross-fitted in five folds on the first run's validation predictions; it uses no stand features.
+One threshold per species plus one global power applied to the predicted shares (subtract, clip at zero, renormalize, raise to the power, renormalize), fitted for share error plus a penalty on false-pure calls. "Penalty 1" charges one percentage point of share error for every percent of all stands that is a false-pure call; strict-mixed stands are 24 % of validation, so on the false-pure rate reported here the weight is about 0.24. Cross-fitted in five folds on the first run's validation predictions; it uses no stand features.
 
 | Penalty | Share error | False-pure | Largest share < 0.4 | 0.4–0.6 | 0.6–0.8 | ≥ 0.8 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -108,15 +170,14 @@ At penalty 1 every purity class improves. The price is that small real admixture
 
 A per-stand confidence is also feasible: an expected-error estimate from the model's own outputs ranks stands with Spearman 0.74 and is calibrated across deciles. Stand size adds nothing to it.
 
-## Being tested next
+## Open decisions and next steps
 
-1. Widths 192, 256 and 384 with the inside-cell flag and the new stopping rule, and width 256 with stronger weight decay (`runs/2026-12-01_b4_*`).
-2. One date per ten-day window per stand (`--one-date-per-window`, at most 24 dates instead of every chosen scene), at width 120.
-3. The ensemble study at the settled width: how much 1, 2, 4 and 8 members with different seeds add; four widths against four seeds; four members that each leave out the fit stands of one county against four that do not. Judged after the correction; a setting replaces "same width, seeds only" only if it is better by more than 0.1 pp.
-4. A one-command launcher for the final ensemble (`rocket/jobs/ensemble.sbatch`, scoring with `rocket/predict.py`).
+1. Width (192 to 512), cell coverage or the yes/no flag, ensemble size: team decisions; the tables above are the evidence.
+2. A one-command launcher for the final ensemble (`rocket/jobs/ensemble.sbatch`, scoring with `rocket/predict.py`); its settings are placeholders until the decisions are made.
+3. Then, on the final model or ensemble: the correction fitted on the calibration stands with a false-pure budget chosen by the team, and one scoring on the test stands.
 
 ## Caveats
 
 - Validation chose the epoch in the first run and has been used for every comparison above, so these numbers are somewhat optimistic. The test stands give the unbiased figure once, at the end.
 - The old ensemble was trained on about 30,000 stands with at most 49 inside cells and 17 dates; the comparison is between the products as trained, not between architectures.
-- Most comparisons rest on one seed per setting.
+- Most single-model comparisons rest on one or two seeds per setting; eight seeds at width 192 differ by at most 0.05 pp.

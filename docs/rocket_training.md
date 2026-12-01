@@ -91,6 +91,8 @@ Checks on Rocket (jobs 4166978 and 4168100, 1 × A100-40g, `runs/2026-12-01_tech
 - Two identical runs and a stop/resume run are bit-identical, with default options and with bucketed batches, cosine decay and averaged weights together.
 - The first run's best checkpoint scores 17.8567 pp through the new path against 17.8566 pp logged; the refitted scaler matches to 1e-8.
 
+Commit `26a56958` removes about 19 waits for the GPU from every training step (padding sizes read back, fixed targets re-checked, loss terms converted for a log written every 50 steps). Results are bit-identical to the previous code on an A100 and an H200, also after stop and resume (jobs 4189490 and 4189491); an epoch at width 192 with compact inputs and cell coverage takes 19 s instead of 27 s on an A100-40g and 9.3 s instead of 11.7 s on an H200.
+
 Before starting several GPU jobs on a new set of stands, build the cache once on a CPU node:
 
 ```bash
@@ -98,14 +100,18 @@ sbatch -p main --gres=none --cpus-per-task=1 --mem=8G --time=00:30:00 rocket/job
     --roster <training_roster.parquet> --cache-root /gpfs/helios/projects/sat2puu/runs/cache --run-dir /gpfs/helios/projects/sat2puu/runs/unused
 ```
 
-A run with the settings used since batch 1 (about 20 minutes, `--mem=16G` is enough):
+A run with the current settings (width 192: about 15 minutes on an A100-40g, `--mem=16G` is enough). It stops eight epochs after the best epoch of the averaged weights and keeps that epoch in `model_final.pt`:
 
 ```bash
 sbatch --time=00:50:00 rocket/jobs/train.sbatch \
     --roster /gpfs/helios/projects/sat2puu/users/miamelan/prepared/national_release_vB6GKJlB/package/provenance/training_roster.parquet \
-    --cache-root /gpfs/helios/projects/sat2puu/runs/cache --bucket-batches 50 --ema-decay 0.9998 \
-    --max-epochs 60 --patience 60 --hidden 120 --seed 42 --run-dir /gpfs/helios/projects/sat2puu/runs/<date>_<name>
+    --cache-root /gpfs/helios/projects/sat2puu/runs/cache --compact-inputs \
+    --cells-dir /gpfs/helios/projects/sat2puu/users/osvaldni/cell_coverage_2026-12-01 --cell-coverage \
+    --bucket-batches 50 --ema-decay 0.9998 --stop-on-average --patience 8 --max-epochs 80 \
+    --hidden 192 --seed 42 --run-dir /gpfs/helios/projects/sat2puu/runs/<date>_<name>
 ```
+
+`--cells-dir` with `--cell-coverage` gives every cell the share of its area inside the stand polygon (tables written by `rocket/cell_coverage.py`); with `--cells-dir /gpfs/helios/projects/sat2puu/data/reference` alone the cell gets the yes/no flag "wholly inside". What each option bought is in the [experiment log](experiments.md).
 
 ## Rocket rules followed
 
