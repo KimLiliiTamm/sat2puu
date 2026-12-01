@@ -736,6 +736,8 @@ def parse_args(argv=None):
     data.add_argument("--allow-pilot-roster", action="store_true",
                       help="allow technical runs on per-tile rosters without roles (synthetic test data only)")
     data.add_argument("--exclude-ids", help="text file with one stand_id per line to leave out")
+    data.add_argument("--fit-exclude-ids", help="text file with stand_ids that stay loaded but are left out of fitting "
+                      "(scaler, priors and batches), e.g. the fit stands of one county; the training cache stays the same")
     data.add_argument("--technical-split", action="store_true",
                       help="technical test: only eligible `fit` rows, split 90/10 by group into technical "
                            "fit/validation; the roster's validation/calibration/test rows are never loaded")
@@ -808,7 +810,7 @@ def main(argv=None):
         saved_config = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
         for key in ("tiles_root", "data_root", "tiles", "roster", "seed", "hidden", "batch_size", "bucket_batches", "lr",
                     "lr_schedule", "ema_decay", "max_epochs", "weight_decay", "grad_clip", "dominant_weight", "purity_weight",
-                    "cells_dir", "one_date_per_window",
+                    "cells_dir", "one_date_per_window", "fit_exclude_ids",
                     "technical_split", "max_stands",
                     "eligible_column", "stage_column", "allowed_stages", "protected_column", "allow_pilot_roster",
                     "exclude_ids"):
@@ -851,6 +853,13 @@ def main(argv=None):
     ledger["load_seconds"] = round(time.perf_counter() - load_started, 1)
     ledger["no_valid_observation"] = data.no_observation
     roles = kept["role"].to_numpy()
+    if args.fit_exclude_ids:
+        left_out = {line.strip() for line in Path(args.fit_exclude_ids).read_text(encoding="utf-8").splitlines()
+                    if line.strip() and not line.startswith("#")}
+        held = np.isin(data.ids, list(left_out)) & (roles == "fit")
+        roles = np.where(held, "fit_left_out", roles)
+        kept["role"] = roles
+        ledger["fit_left_out"] = int(held.sum())
     fit_index = np.flatnonzero(roles == "fit")
     validation_index = np.flatnonzero(roles == "validation")
     ledger.update({"fit_stands": int(len(fit_index)), "validation_stands": int(len(validation_index))})

@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Validation predictions and metrics of finished training runs, alone and averaged as an ensemble.
+
+Each run folder must hold model_final.pt (written by train.py when a run finishes). The stands
+are the eligible validation rows of the roster; calibration and test rows are never loaded, as in
+train.py. All runs must have been trained with the same input options (--cells-dir,
+--one-date-per-window), because they read the same prepared inputs.
+
+    .venv/bin/python rocket/predict.py --roster ROSTER --cache-root CACHE --out OUT_FOLDER RUN_DIR [RUN_DIR ...]
+
+Writes OUT_FOLDER/metrics.json (every member, and the average of the first 1, 2, ... members) and
+OUT_FOLDER/predictions.npz (stand_id, y, the averaged composition, and each member's composition).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import torch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "rocket"))
+import train  # noqa: E402
+from sat2puu.model import OpticalCompositionModel  # noqa: E402
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--roster", required=True)
+    parser.add_argument("--cache-root", required=True)
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--threads", type=int)
+    parser.add_argument("runs", nargs="+", help="run folders with model_final.pt")
+    own = parser.parse_args(argv)
+    if own.threads:
+        torch.set_num_threads(own.threads)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    out = Path(own.out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    members = [torch.load(Path(run) / "model_final.pt", map_location="cpu", weights_only=False) for run in own.runs]
+    spec = members[0]["model_spec"]
+    for run, member in zip(own.runs, members):
+        for key in ("cell_inside", "one_date_per_window"):
+            if member["model_spec"].get(key, False) != spec.get(key, False):
+                raise SystemExit(f"{run} was trained with a different {key} than {own.runs[0]}")
+    config = members[0]["config"]
+
+    # the same selection and input preparation as the training runs
+    args = train.parse_args(["--roster", own.roster, "--cache-root", own.cache_root, "--run-dir", str(out)])
+    roster, sources, _ = train.load_roster(args)
+    selected, _ = train.select_stands(roster, args)
+    data = train.StandData(train.cache_folder(args, selected, sources), selected, device)
+    if spec.get("one_date_per_window", False):
+        data.keep_one_date_per_window()
+    if spec.get("cell_inside", False):
+        data.load_inside(config["cells_dir"])
+    validation = np.flatnonzero(data.kept["role"].to_numpy() == "validation")
+    by_size = validation[np.argsort(data.count_numpy[validation], kind="stable")]
+    batches = [by_size[start:start + 256] for start in range(0, len(by_size), 256)]
+    order = np.concatenate(batches)
+    y = data.y_numpy[order]
+    train.log(f"{len(order):,} validation stands on {device}; {len(members)} run(s)")
+
+    outputs = []
+    for run, member in zip(own.runs, members):
+        priors, member_spec = member["priors"], member["model_spec"]
+        model = OpticalCompositionModel("optical_mean", priors["composition_prior"], priors["dominant_prior"], priors["purity_prior"],
+                                        hidden=member_spec["hidden"], cell_inside=member_spec.get("cell_inside", False)).to(device)
+        model.load_state_dict(member["model"])
+        model.eval()
+        data.use_scaler(member["scaler"])
+        parts = {"composition": [], "dominant": [], "purity": []}
+        with torch.inference_mode():
+            for index in batches:
+                x, mask, dates, _, inside = data.batch(index)
+                composition, aux = model(x, mask, dates, return_aux=True, inside=inside)
+                parts["composition"].append(composition.float().cpu().numpy())
+                parts["dominant"].append(aux["dominant"].float().cpu().numpy())
+                parts["purity"].append(aux["purity"].float().cpu().numpy())
+        outputs.append({key: np.concatenate(value).astype(np.float64) for key, value in parts.items()})
+
+    def scored(first):
+        mean = {key: np.mean([o[key] for o in outputs[:first]], axis=0) for key in ("composition", "dominant", "purity")}
+        return train.validation_metrics(y, mean["composition"], mean["dominant"], mean["purity"])
+
+    result = {"stands": int(len(order)), "weights": [m["weights"] for m in members],
+              "members": {str(run): train.validation_metrics(y, o["composition"], o["dominant"], o["purity"]) for run, o in zip(own.runs, outputs)},
+              "average_of_first": {str(n): scored(n) for n in range(1, len(outputs) + 1)}}
+    train.write_json(out / "metrics.json", result)
+    np.savez_compressed(out / "predictions.npz", stand_id=data.ids[order], y=y, cells=data.count_numpy[order],
+                        composition=np.mean([o["composition"] for o in outputs], axis=0).astype(np.float32),
+                        dominant=np.mean([o["dominant"] for o in outputs], axis=0).astype(np.float32),
+                        purity=np.mean([o["purity"] for o in outputs], axis=0).astype(np.float32),
+                        member_composition=np.stack([o["composition"] for o in outputs]).astype(np.float32))
+    for run, metrics in result["members"].items():
+        train.log(f"{Path(run).name}: half-L1 {metrics['half_l1_pp']:.2f} pp | argmax accuracy {100 * metrics['composition_argmax_accuracy']:.2f} %")
+    for n, metrics in result["average_of_first"].items():
+        train.log(f"average of the first {n}: half-L1 {metrics['half_l1_pp']:.2f} pp | argmax accuracy "
+                  f"{100 * metrics['composition_argmax_accuracy']:.2f} % | false-pure {100 * metrics['strict_mixed_false_pure_rate']:.2f} %")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
