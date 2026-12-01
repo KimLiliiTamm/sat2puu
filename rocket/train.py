@@ -860,6 +860,7 @@ def main(argv=None):
         roles = np.where(held, "fit_left_out", roles)
         kept["role"] = roles
         ledger["fit_left_out"] = int(held.sum())
+        ledger["fit_exclude_ids_sha256"] = sha256_file(Path(args.fit_exclude_ids))
     fit_index = np.flatnonzero(roles == "fit")
     validation_index = np.flatnonzero(roles == "validation")
     ledger.update({"fit_stands": int(len(fit_index)), "validation_stands": int(len(validation_index))})
