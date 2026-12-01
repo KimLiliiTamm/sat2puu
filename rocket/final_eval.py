@@ -11,10 +11,11 @@ Subcommands, run in this order by rocket/jobs/final_eval.sbatch (protocol: docs/
     report     apply the frozen correction to every scored set and write final_metrics.json
 
 Stand sets:
-    validation, calibration, test   the eligible rows of that role, selected with the same rules as training
-    used        the stands of --held-out-ids: stands that earlier work had used, taken out of the final members'
-                training (train.py --fit-exclude-ids) so that the test can include them. Calibration and test hold
-                none of them; test and used together have the mix of all eligible stands ("all_eligible" in the report)
+    validation, calibration   the eligible rows of that role, selected with the same rules as training
+    test        the eligible rows of the test role, and with them the stands of --held-out-ids: stands that
+                earlier work had used, which the split kept out of the test role and which the final members
+                leave out of fitting (train.py --fit-exclude-ids), so that the test has the mix of all eligible
+                stands. The report's group "used_in_earlier_work" shows the two kinds separately.
     benchmark   the stand IDs of --benchmark-ids (the held stands of the comparison with Liis's models)
     blocks      every later-stage stand with a usable label in the protected pool: whole 5 km squares
                 that no model was fitted on (the benchmark stands are among them)
@@ -30,8 +31,9 @@ largest register share, not the model's separate dominant-species output.
 
 --rehearsal runs the same steps without reading a reserved stand: "calibration" and "test" are
 two halves of the validation stands that earlier work never used (the population calibration and
-test were drawn from), "used" and "benchmark" are two halves of the validation stands that earlier
-work did use, and everything is written to <ensemble>/rehearsal instead of <ensemble>/final.
+test were drawn from), half of the validation stands that earlier work did use join the "test" half
+and the other half is the "benchmark", and everything is written to <ensemble>/rehearsal instead of
+<ensemble>/final.
 
     .venv/bin/python rocket/final_eval.py predict --set calibration --ensemble DIR --members 4 --roster ROSTER --cache-root CACHE
 """
@@ -56,8 +58,8 @@ import predict  # noqa: E402
 import train  # noqa: E402
 from sat2puu import calibration  # noqa: E402
 
-SETS = ("validation", "calibration", "test", "used", "benchmark", "blocks", "young")
-REHEARSAL_SETS = ("validation", "calibration", "test", "used", "benchmark")
+SETS = ("validation", "calibration", "test", "benchmark", "blocks", "young")
+REHEARSAL_SETS = ("validation", "calibration", "test", "benchmark")
 YOUNG_SAMPLE = 15000
 # stand attributes kept next to the predictions, for the subgroup tables of the report
 ATTRIBUTES = ("county", "growth_stage", "area_ha", "inventory_date", "target_status", "usable_dates", "fresh_holdout_blocked", "tile")
@@ -98,24 +100,26 @@ def stand_set(roster, name, args, own):
             return validation
         if name not in REHEARSAL_SETS:
             raise SystemExit(f"The rehearsal has no {name} set")
-        if name in ("used", "benchmark"):
-            # rehearsal: the validation stands that earlier work used, in two halves, stand in for these two sets
-            if "fresh_holdout_blocked" in validation.columns:
-                rows = validation[flag(validation, "fresh_holdout_blocked")]
-            else:
-                rows = validation[validation["stand_id"].astype(str).isin(read_ids(own.benchmark_ids))]
-            half = np.array([train.stable_bucket(s, 2) for s in rows["stand_id"].astype(str)], dtype=int)
-            rows = rows[half == (0 if name == "used" else 1)].copy()
-            if not len(rows):
-                raise SystemExit(f"The rehearsal {name} set is empty")
-            return rows
-        # rehearsal: two halves of the validation stands that no earlier work used stand in for
-        # calibration and test (both were drawn from that population); a physical group stays in one half
+        # rehearsal: the validation stands that earlier work used, in two halves: one joins the test half, one is the benchmark
         if "fresh_holdout_blocked" in validation.columns:
-            validation = validation[~flag(validation, "fresh_holdout_blocked")]
-        key = np.where(validation["group_id"].notna(), "group:" + validation["group_id"].astype(str), "stand:" + validation["stand_id"].astype(str))
+            used = validation[flag(validation, "fresh_holdout_blocked")]
+            fresh = validation[~flag(validation, "fresh_holdout_blocked")]
+        else:
+            used = validation[validation["stand_id"].astype(str).isin(read_ids(own.benchmark_ids))]
+            fresh = validation[~validation["stand_id"].astype(str).isin(read_ids(own.benchmark_ids))]
+        used_half = np.array([train.stable_bucket(s, 2) for s in used["stand_id"].astype(str)], dtype=int)
+        if name == "benchmark":
+            rows = used[used_half == 1].copy()
+            if not len(rows):
+                raise SystemExit("The rehearsal benchmark is empty")
+            return rows
+        # two halves of the stands that no earlier work used stand in for calibration and test (both were
+        # drawn from that population); a physical group stays in one half
+        key = np.where(fresh["group_id"].notna(), "group:" + fresh["group_id"].astype(str), "stand:" + fresh["stand_id"].astype(str))
         half = np.array([train.stable_bucket(k, 2) for k in key])
-        return validation[half == (0 if name == "calibration" else 1)].copy()
+        if name == "calibration":
+            return fresh[half == 0].copy()
+        return pd.concat([fresh[half == 1], used[used_half == 0]]).copy()
     if name in ("calibration", "test"):
         # the same rules as training, applied to the rows of that role: relabel them so that
         # select_stands keeps exactly them and drops the fit and validation rows
@@ -128,16 +132,16 @@ def stand_set(roster, name, args, own):
         eligible = int((flag(roster, "eligible") & roles.eq(name)).sum()) if "eligible" in roster.columns else len(selected)
         if len(selected) != eligible:
             raise SystemExit(f"The {name} selection has {len(selected):,} stands but the roster has {eligible:,} eligible {name} rows")
-        return selected
-    if name == "used":
-        # fit stands that the final members left out of fitting; selected with the trainer's own rules
+        if name == "calibration":
+            return selected
+        # the test also holds the fit stands that the final members left out of fitting; selected with the trainer's own rules
         ids = read_ids(own.held_out_ids)
-        selected, _ = train.select_stands(roster, args)
-        rows = selected[selected["stand_id"].astype(str).isin(ids)].copy()
-        if len(rows) != len(ids) or set(rows["role"].astype(str)) != {"fit"}:
-            raise SystemExit(f"{len(ids):,} stands are listed in {own.held_out_ids}, but {len(rows):,} of them are eligible fit stands")
-        rows["role"] = "validation"
-        return rows.reset_index(drop=True)
+        training, _ = train.select_stands(roster, args)
+        held = training[training["stand_id"].astype(str).isin(ids)].copy()
+        if len(held) != len(ids) or set(held["role"].astype(str)) != {"fit"}:
+            raise SystemExit(f"{len(ids):,} stands are listed in {own.held_out_ids}, but {len(held):,} of them are eligible fit stands")
+        held["role"] = "validation"
+        return pd.concat([selected, held]).reset_index(drop=True)
     unassigned = roster["role"].astype(str).eq("unassigned")
     usable = roster["target_status"].astype(str).str.lower().eq("usable") & valid_shares(roster)
     protected = flag(roster, "fit_validation_blocked")  # the flag train.py honours: never fitted or validated on
@@ -244,7 +248,7 @@ def command_predict(own):
         raise SystemExit(f"The {name} stands are scored only after the correction is frozen: {out / 'calibration.json'} does not exist")
     selected = stand_set(roster, name, args, own)
     held_out_sha256 = None
-    if name == "used" and not own.rehearsal:
+    if name == "test" and not own.rehearsal:
         held_out_sha256 = train.sha256_file(Path(own.held_out_ids))
         for run, member in zip(runs, members):
             if member["data"]["selection"].get("fit_exclude_ids_sha256") != held_out_sha256:
@@ -264,10 +268,11 @@ def command_predict(own):
         train.write_json(out / "TEST_OPENED.json", opening)
     spec, config = members[0]["model_spec"], members[0]["config"]
     data = predict.prepare_data(folder, selected, device, spec, config)
-    if held_out_sha256 is not None:  # every member left out as many stands as are scored here (those with a valid observation)
+    if held_out_sha256 is not None:  # every member left out exactly the listed stands that are scored here
+        scored = int(np.isin(data.ids, list(read_ids(own.held_out_ids))).sum())
         left_out = {member["data"]["selection"].get("fit_left_out") for member in members}
-        if left_out != {len(data)}:
-            raise SystemExit(f"The members left {sorted(left_out)} stands out of fitting, but {len(data):,} held-out stands are to be scored")
+        if left_out != {scored}:
+            raise SystemExit(f"The members left {sorted(left_out)} stands out of fitting, but {scored:,} listed stands are in the test")
     batches = predict.size_batches(data, np.arange(len(data)), size=128)
     order = np.concatenate(batches)
     y = data.y_numpy[order]
@@ -481,20 +486,6 @@ def paired(a, b, data):
     return {"difference_pp": float(difference.mean()), **intervals("interval", difference, data)}
 
 
-def merged(parts):
-    """Two scored sets as one: stand-wise arrays concatenated, member arrays along the stand axis."""
-    stands = [len(part["y"]) for part in parts]
-    out = {}
-    for key in parts[0]:
-        if any(key not in part for part in parts):
-            continue
-        if key == "member_composition":
-            out[key] = np.concatenate([part[key] for part in parts], axis=1)
-        elif all(len(part[key]) == n for part, n in zip(parts, stands)):
-            out[key] = np.concatenate([part[key] for part in parts])
-    return out
-
-
 def command_report(own):
     import joblib
 
@@ -510,17 +501,12 @@ def command_report(own):
     for name in SETS:
         if (out / name / "predictions.npz").exists():
             loaded[name] = (load_set(out, name), baselines_of(out, name, frozen.get("baseline_models_sha256")))
-    if "used" in loaded and not own.rehearsal:
-        # a baseline may be compared on the used stands only if it, too, was fitted without them
-        held_out = json.loads((out / "used" / "metrics.json").read_text(encoding="utf-8"))["held_out_ids_sha256"]
-        for path in sorted(q for q in (out / "used").glob("baseline_*.npz") if not q.name.endswith(".tmp.npz")):
+    if "test" in loaded and not own.rehearsal:
+        # the test holds stands taken out of fitting: a baseline is compared there only if it, too, was fitted without them
+        held_out = json.loads((out / "test" / "metrics.json").read_text(encoding="utf-8"))["held_out_ids_sha256"]
+        for path in sorted(q for q in (out / "test").glob("baseline_*.npz") if not q.name.endswith(".tmp.npz")):
             if str(np.load(path, allow_pickle=False)["fit_exclude_ids_sha256"]) != held_out:
                 raise SystemExit(f"{path}: this baseline was not fitted with the held-out stands left out")
-    if "test" in loaded and "used" in loaded:
-        # the test stands together with the held-out stands that earlier work had used: the mix of all eligible stands
-        (test, test_baselines), (used, used_baselines) = loaded["test"], loaded["used"]
-        loaded["all_eligible"] = (merged([test, used]), {label: np.concatenate([test_baselines[label], used_baselines[label]])
-                                                         for label in test_baselines if label in used_baselines})
     for name, (data, set_baselines) in loaded.items():
         shares, y = data["composition"].astype(np.float64), data["y"].astype(np.float64)
         corrected = calibration.apply_correction(frozen["corrections"][primary], shares)
@@ -559,7 +545,7 @@ def command_report(own):
                               for label, predicted in set_baselines.items()}}
         report["sets"][name] = entry
         u, c = entry["uncorrected"], entry["corrected"][primary]
-        train.log(f"{name:12s} {u['stands']:6,} stands | uncorrected {u['share_error_pp']:.2f} pp | corrected {c['share_error_pp']:.2f} pp "
+        train.log(f"{name:11s} {u['stands']:6,} stands | uncorrected {u['share_error_pp']:.2f} pp | corrected {c['share_error_pp']:.2f} pp "
                   f"[{c['share_error_interval_stands'][0]:.2f}, {c['share_error_interval_stands'][1]:.2f}] | false-pure "
                   f"{u['false_pure_percent']:.2f} -> {c['false_pure_percent']:.2f} % | dominant {c['dominant_accuracy_percent']:.1f} % | "
                   f"one model {entry['first_member']['corrected']['share_error_pp']:.2f} | fit average {entry['fit_set_average_for_every_stand']['share_error_pp']:.1f}"
@@ -588,7 +574,7 @@ def main(argv=None):
     common(sub, members=False)
     sub = commands.add_parser("prepare")
     common(sub, members=False)
-    sub.add_argument("--sets", default="validation,calibration,test,used,benchmark,blocks,young")
+    sub.add_argument("--sets", default="validation,calibration,test,benchmark,blocks,young")
     sub = commands.add_parser("predict")
     common(sub)
     sub.add_argument("--set", choices=SETS, required=True)
@@ -609,8 +595,8 @@ def main(argv=None):
         wanted = SETS if own.command == "sets" else getattr(own, "sets", getattr(own, "set", "")).split(",")
         if "benchmark" in wanted and not own.benchmark_ids:
             raise SystemExit("--benchmark-ids is needed for the benchmark")
-        if "used" in wanted and not own.held_out_ids:
-            raise SystemExit("--held-out-ids is needed for the used set")
+        if "test" in wanted and not own.held_out_ids:
+            raise SystemExit("--held-out-ids is needed for the test set")
     return {"sets": command_sets, "prepare": command_prepare, "predict": command_predict, "gate": command_gate, "calibrate": command_calibrate,
             "report": command_report}[own.command](own)
 

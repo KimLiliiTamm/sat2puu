@@ -171,7 +171,7 @@ Anyone in the project group can follow a running job without any setup:
 
 ## The final run
 
-One command trains the final ensemble and evaluates it. What the evaluation measures, and what has to be decided before it runs, is in [final evaluation](final_evaluation.md); the settings are in [`rocket/jobs/ensemble_settings.sh`](../rocket/jobs/ensemble_settings.sh): four members of width 384 with one extra hidden layer per stage, compact inputs and cell coverage, each stopping eight epochs after the best epoch of its averaged weights. The members leave 8,494 listed fit stands out of training; those are scored with the test stands.
+One command trains the final ensemble and evaluates it. What the evaluation measures, and what has to be decided before it runs, is in [final evaluation](final_evaluation.md); the settings are in [`rocket/jobs/ensemble_settings.sh`](../rocket/jobs/ensemble_settings.sh): four members of width 384 with one extra hidden layer per stage, compact inputs and cell coverage, each stopping eight epochs after the best epoch of its averaged weights. The members leave 8,494 listed fit stands out of training; those are part of the test set.
 
 From your code folder on Rocket, with the code at the current `main` and the environment set up as above:
 
@@ -183,7 +183,7 @@ It first checks everything it needs (code, environment, roster, caches, coverage
 
 - **The members:** one GPU job each (A100-40g), about 30 minutes and €0.27 per member (74 s per epoch, about 23 epochs, 24 GiB of GPU memory). Folders `runs/ensemble_2026-12_w384/member_NN_seedS/`, logs `runs/slurm_logs/sat2puu-member-<job>_<member>.out`.
 - **A CPU job** that prepares the inputs of the evaluation stands while the members train (about 45 minutes).
-- **The evaluation,** which starts when every member has finished and runs for about 15 minutes: validation and its gate, the correction fitted on the calibration stands, the one scoring of the test stands and of the stands set aside from training, the benchmark and the two other held-out sets, the baselines, the report. Log `runs/slurm_logs/sat2puu-final-<job>.out`.
+- **The evaluation,** which starts when every member has finished and runs for about 15 minutes: validation and its gate, the correction fitted on the calibration stands, the one scoring of the test stands, the benchmark and the two other held-out sets, the baselines, the report. Log `runs/slurm_logs/sat2puu-final-<job>.out`.
 
 Results are in `runs/ensemble_2026-12_w384/final/`: `final_metrics.json` (every number of the report), `calibration.json` (the frozen correction), and per stand set `predictions.npz` with every member's and the ensemble's shares.
 
@@ -194,7 +194,7 @@ If something goes wrong:
 - **The gate does not pass** (validation worse than expected): the reserved stands are not read and the log says so. Stop there and look at the members' validation curves; do not change the limits.
 - **Run the script twice by accident:** it refuses while jobs of the final run are queued or running, and when the run is complete.
 
-The reserved stands are read once. Everything can be rehearsed without them: `sbatch rocket/jobs/final_eval.sbatch rehearsal` runs the same steps on validation stands only and writes to `rehearsal/` next to `final/`; it was run on 1 December with two finished models (job 4197511): on the half standing in for the test stands the two-model ensemble scored 15.72 pp, 15.39 after the correction fitted on the other half, and 14.62 on the stand-in for all eligible stands.
+The reserved stands are read once. Everything can be rehearsed without them: `sbatch rocket/jobs/final_eval.sbatch rehearsal` runs the same steps on validation stands only and writes to `rehearsal/` next to `final/`; it was last run in the night to 2 December with two finished models (job 4197665): on the stands standing in for the test the two-model ensemble scored 14.93 pp, and 14.62 after the correction fitted on the stand-in calibration stands.
 
 More members later: `sbatch --array=4-7 rocket/jobs/ensemble.sbatch` trains them; scoring a larger ensemble on validation is `sbatch rocket/jobs/predict.sbatch /gpfs/helios/projects/sat2puu/runs/ensemble_2026-12_w384 8`. The final evaluation is for the four-member ensemble and is not repeated.
 

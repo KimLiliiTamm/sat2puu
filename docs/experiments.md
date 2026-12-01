@@ -187,7 +187,7 @@ On the evening of 1 December seven independent reviewers went through the whole 
 | Size study (width 192, flag), one seed | 15.60 | 16.38 | 12.94 |
 | Size study, four seeds | 15.26 | 16.00 | 12.72 |
 
-Mixed in their real proportion (18.1 % of the eligible stands were used in earlier work) one model of the final recipe is at about 15.2 pp. So that the final test reflects all eligible stands and not only the harder ones, 8,494 earlier-used fit stands are left out of the final members' training and scored with the test stands (Osvald's decision of 1 December). The forecast for four members is about 14.8 pp on all eligible stands (14.5 after the correction) and about 15.4 pp (15.1) on the test stands alone ([final evaluation](final_evaluation.md)).
+Mixed in their real proportion (18.1 % of the eligible stands were used in earlier work) one model of the final recipe is at about 15.2 pp. So that the final test reflects all eligible stands and not only the harder ones, 8,494 earlier-used fit stands are left out of the final members' training and added to the test set (Osvald's decision of 1 December); the test then has 46,828 stands. The forecast for four members is about 14.8 pp on the test (14.5 after the correction) ([final evaluation](final_evaluation.md)).
 
 **A decaying learning rate does not help the final recipe** (`runs/2026-12-01_b9_*`, seed 42). The final model starts to get worse after epoch 14, so two runs with a cosine decay were tried:
 

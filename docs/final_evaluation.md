@@ -4,22 +4,24 @@ Written on 1 December 2026, before any calibration, test, held-out or protected 
 
 ## What runs, in this order
 
-1. Four members are trained: width 384, one extra hidden layer per stage, compact inputs, cell coverage, seeds 42, 137, 271 and 314 (`rocket/jobs/ensemble_settings.sh`). Their shares are averaged. They do not train on 8,494 fit stands that are set aside for the test (see "Which stands the test is").
+1. Four members are trained: width 384, one extra hidden layer per stage, compact inputs, cell coverage, seeds 42, 137, 271 and 314 (`rocket/jobs/ensemble_settings.sh`). Their shares are averaged. They do not train on the 8,494 fit stands that were moved to the test (see "The test stands").
 2. One evaluation job then runs without a human step in between (`rocket/jobs/final_eval.sbatch`, code in `rocket/final_eval.py`):
    - **Validation and a gate.** The reserved stands are read only if the ensemble scores at most 15.0 pp and every member at most 15.3 pp on all validation stands, uncorrected. The one run of this recipe scored 15.04 pp and four members are expected near 14.7; the gate only checks that training went as expected.
    - **Calibration.** The correction (one threshold per species, then one power) is fitted once on the calibration stands and frozen (`calibration.json`). An estimate of each stand's expected error is fitted on the same stands.
-   - **Test,** the stands set aside from fitting, then the three other held-out sets below. Each set is scored once; the code refuses a second time.
+   - **Test,** then the three other held-out sets below. Each set is scored once; the code refuses a second time.
    - **Baselines** on the same stands, and the report (`final_metrics.json`).
 
-## Which stands the test is
+## The test stands
 
-The split kept every stand that earlier work had used (18.1 % of the eligible stands, mostly stands whose predictions were looked at in the autumn experiments) out of calibration and test. Those stands were picked non-randomly at the time and are larger and purer than the rest: median 1.49 ha against 0.84 ha, and one model of the final recipe scores 12.5 pp on them against 15.8 pp on the others. A test without them is harder than the eligible stands as a whole, by about 0.6 pp.
+The test is 46,828 stands: the 38,334 stands of the split's test role and 8,494 stands added to it on 1 December.
 
-So that the test reflects all eligible stands, 8,494 of the earlier-used fit stands (a fixed pseudo-random sample, whole physical groups, `held_out_used_stands.txt`) are left out of the final members' training and scored once, together with the test stands. 38,334 test stands and 8,494 of these give the eligible stands' own mix (18.1 %). The earlier work that used them chose between old models; none of its models or settings is in the final recipe, and no label of a held-out stand reaches the model that predicts it.
+As first drawn, the split kept every stand that earlier work had used (18.1 % of the eligible stands, mostly stands whose predictions were looked at in the autumn experiments) out of calibration and test. Those stands were picked non-randomly at the time and are larger and purer than the rest: median 1.49 ha against 0.84 ha, and one model of the final recipe scores 12.5 pp on them against 15.8 pp on the others. A test without them would be harder than the eligible stands as a whole, by about 0.6 pp.
+
+So 8,494 of the earlier-used fit stands (a fixed pseudo-random sample, whole physical groups, `held_out_used_stands.txt`) were taken out of the final members' training and added to the test. With them the test has the eligible stands' own mix, 18.1 % earlier-used. The earlier work that used them chose between old models; none of its models or settings is in the final recipe, and no label of a test stand reaches the model that predicts it. The report shows the two kinds of test stands separately in one subgroup table. The calibration stands are unchanged.
 
 ## The primary number
 
-The share error of the corrected four-member ensemble on **all eligible stands**: the test stands together with the held-out earlier-used stands (`all_eligible` in the report). Share error is half the summed absolute difference between predicted and register shares, in percentage points, averaged over stands. The test stands alone (stands no earlier work touched) are reported next to it as the strict figure.
+The share error of the corrected four-member ensemble on the test stands: half the summed absolute difference between predicted and register shares, in percentage points, averaged over stands.
 
 - **The correction's penalty** on false-pure calls is 1 (Osvald, 1 December). It charges one percentage point of share error for every percent of all stands that is a false-pure call. Penalties 0, 0.5 and 2 and the uncorrected ensemble are reported next to it. On the validation stands that no earlier work used, one model of the final recipe gives:
 
@@ -39,15 +41,13 @@ The share error of the corrected four-member ensemble on **all eligible stands**
 
 ## What to expect
 
-Written before any of these stands is read. Validation mixes the two kinds of stands in a slightly different proportion (22.7 % earlier-used), so its numbers are not the forecast.
+Written before any of these stands is read. Validation holds the two kinds of stands in a slightly different proportion (22.7 % earlier-used), so its numbers are not the forecast.
 
 | Four members | Uncorrected | Corrected |
 |---|---:|---:|
-| All eligible stands (the primary number) | about 14.8 | about 14.5 |
-| Test stands alone | about 15.4 | about 15.1 |
-| Held-out earlier-used stands alone | about 12.3 | about 12.0 |
-
-A test-alone result 0.7–0.8 pp above the validation figures of the experiment log is this difference in the stands, not overfitting.
+| Test stands | about 14.8 | about 14.5 |
+| Of these, the stands no earlier work used | about 15.4 | about 15.1 |
+| Of these, the earlier-used stands | about 12.3 | about 12.0 |
 
 ## The other held-out sets
 
@@ -59,7 +59,7 @@ None of these sets is used for any choice.
 
 ## Baselines
 
-Scored on the same stands, each with its own correction fitted on the calibration stands with the same penalty; differences to the ensemble are paired, with intervals. Both are fitted without the 8,494 held-out stands, like the network.
+Scored on the same stands, each with its own correction fitted on the calibration stands with the same penalty; differences to the ensemble are paired, with intervals. Both are fitted without the 8,494 stands moved to the test, like the network.
 
 - **The fit-set average composition** for every stand.
 - **XGBoost, Liis's recipe (Sentinel-2 part):** per stand and ten-day window the mean of ten bands and of NDVI, NDRE, NDMI and NBR, and her seasonal signature features; seven regressors with her settings (400 trees, depth 6, learning rate 0.1). Her lidar-height and soil features are not available for the national stands. Trained on the same fit stands as the network.

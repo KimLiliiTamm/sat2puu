@@ -12,8 +12,8 @@ LAYERS=${LAYERS:-1,1,1}
 RECIPE=${RECIPE:---bucket-batches 50 --ema-decay 0.9998 --stop-on-average --patience 8 --max-epochs 80}
 # 14 optical values + 5 date features per observation; per cell the share of its area inside the polygon
 COVERAGE=${COVERAGE:-$P/users/osvaldni/cell_coverage_2026-12-01}
-# stands that earlier work had used and that the members do not train on, so that the final test can include them
-# in their share of all eligible stands (docs/final_evaluation.md)
+# stands that earlier work had used and that the members do not train on: they are part of the test set, so that
+# the test has the mix of all eligible stands (docs/final_evaluation.md)
 HELD_OUT_IDS=${HELD_OUT_IDS:-$P/users/osvaldni/final_evaluation/held_out_used_stands.txt}
 INPUTS=${INPUTS:---compact-inputs --cells-dir $COVERAGE --cell-coverage --fit-exclude-ids $HELD_OUT_IDS}
 ROSTER=${ROSTER:-$P/users/miamelan/prepared/national_release_vB6GKJlB/package/provenance/training_roster.parquet}
