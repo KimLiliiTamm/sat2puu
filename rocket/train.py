@@ -741,6 +741,17 @@ def write_final(run_dir, average, progress, setup):
 
 # ----------------------------------------------------------------------------- main
 
+def layer_counts(text):
+    """--extra-layers: three counts >= 0 (observation, cell, stand), returned in one spelling."""
+    try:
+        counts = [int(n) for n in text.split(",")]
+    except ValueError:
+        counts = []
+    if len(counts) != 3 or min(counts) < 0:
+        raise argparse.ArgumentTypeError("three counts >= 0, e.g. 1,1,1")
+    return ",".join(map(str, counts))
+
+
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     data = parser.add_argument_group("data")
@@ -790,6 +801,8 @@ def parse_args(argv=None):
     run.add_argument("--stop-after-steps", type=int, help="exit after this many total steps (restart tests)")
     model = parser.add_argument_group("model and recipe")
     model.add_argument("--hidden", type=int, default=48)
+    model.add_argument("--extra-layers", type=layer_counts, default="0,0,0", help="more hidden layers (Linear + GELU) in the observation, "
+                       "cell and stand stage, e.g. 1,1,1; 0,0,0 is the original network")
     model.add_argument("--seed", type=int, default=42)
     model.add_argument("--batch-size", type=int, default=128)
     model.add_argument("--bucket-batches", type=int, default=0,
@@ -844,15 +857,17 @@ def main(argv=None):
         if not last_path.exists():
             raise SystemExit(f"--resume given but {last_path} does not exist")
         saved_config = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
+        # options that are not in the config of older runs, with the value that means "as before"
+        absent = {"one_date_per_window": False, "stop_on_average": False, "cell_coverage": False, "compact_inputs": False,
+                  "extra_layers": "0,0,0"}
         for key in ("tiles_root", "data_root", "tiles", "roster", "seed", "hidden", "batch_size", "bucket_batches", "lr",
                     "lr_schedule", "ema_decay", "max_epochs", "weight_decay", "grad_clip", "dominant_weight", "purity_weight",
                     "cells_dir", "one_date_per_window", "fit_exclude_ids", "stop_on_average", "patience",
-                    "cell_coverage", "compact_inputs",
+                    "cell_coverage", "compact_inputs", "extra_layers",
                     "technical_split", "max_stands",
                     "eligible_column", "stage_column", "allowed_stages", "protected_column", "allow_pilot_roster",
                     "exclude_ids"):
-            absent = False if key in ("one_date_per_window", "stop_on_average", "cell_coverage", "compact_inputs") else None
-            saved = saved_config.get(key, absent)  # absent in older runs
+            saved = saved_config.get(key, absent.get(key))  # absent in older runs
             if saved != getattr(args, key):
                 raise SystemExit(f"--resume with a different {key}: {getattr(args, key)!r} vs saved {saved!r}")
     else:
@@ -938,11 +953,12 @@ def main(argv=None):
 
     # Model and optimizer.
     cell_input = "coverage" if args.cell_coverage else bool(args.cells_dir)
+    extra_layers = tuple(int(n) for n in args.extra_layers.split(","))
 
     def new_model():
         return OpticalCompositionModel("optical_mean", priors["composition_prior"], priors["dominant_prior"],
                                        priors["purity_prior"], hidden=args.hidden, cell_inside=cell_input,
-                                       compact=args.compact_inputs).to(device)
+                                       compact=args.compact_inputs, extra_layers=extra_layers).to(device)
 
     torch.manual_seed(args.seed)
     model = new_model()
@@ -958,7 +974,7 @@ def main(argv=None):
     dominant_target, purity_target = targets_from_composition(data.y)
     setup = {"scaler": scaler, "priors": priors, "config": vars(args), "data": data_record,
              "model_spec": {"arm": "optical_mean", "hidden": args.hidden, "coverage_cell_scale": "log(50)",
-                            "cell_inside": cell_input, "compact_inputs": args.compact_inputs,
+                            "cell_inside": cell_input, "compact_inputs": args.compact_inputs, "extra_layers": list(extra_layers),
                             "one_date_per_window": args.one_date_per_window,
                             "stop_on_average": args.stop_on_average,
                             "parameters": model.parameter_counts()}}
@@ -997,6 +1013,7 @@ def main(argv=None):
                       (f"batches bucketed by cell count in chunks of {args.bucket_batches}", bool(args.bucket_batches)),
                       ("cosine learning-rate decay", args.lr_schedule == "cosine"),
                       (f"hidden width {args.hidden}", args.hidden != 48),
+                      (f"extra hidden layers {args.extra_layers} (observation, cell, stand)", args.extra_layers != "0,0,0"),
                       ("inside-cell flag as a model input with learned edge-cell weight", cell_input is True),
                       ("cell coverage as a model input with a learned weight for partly covered cells", cell_input == "coverage"),
                       ("compact inputs: 14 optical values and 5 date features, no constant inputs", args.compact_inputs),

@@ -4,14 +4,15 @@
 Each run folder must hold model_final.pt (written by train.py when a run finishes). The stands
 are the eligible validation rows of the roster; calibration and test rows are never loaded, as in
 train.py. The runs must have been trained on the same roster with the same recipe and inputs;
-only the seed may differ, unless --mixed is given (then width and left-out fit stands may differ
-too). --members N refuses to score anything but exactly N runs, so that a failed member cannot go
+only the seed may differ, unless --mixed is given (then width, extra layers and left-out fit stands
+may differ too). --members N refuses to score anything but exactly N runs, so that a failed member cannot go
 unnoticed.
 
     .venv/bin/python rocket/predict.py --roster ROSTER --cache-root CACHE --out OUT_FOLDER [--members N] RUN_DIR [RUN_DIR ...]
 
 Writes OUT_FOLDER/metrics.json (every member, and the average of the first 1, 2, ... members) and
-OUT_FOLDER/predictions.npz (stand_id, y, the averaged composition, and each member's composition).
+OUT_FOLDER/predictions.npz (stand_id, y, the averaged composition, each member's composition and
+the run folders in that order).
 """
 from __future__ import annotations
 
@@ -38,7 +39,7 @@ def main(argv=None):
     parser.add_argument("--out", required=True)
     parser.add_argument("--threads", type=int)
     parser.add_argument("--members", type=int, help="the number of runs the ensemble must have")
-    parser.add_argument("--mixed", action="store_true", help="allow members that differ in width or in --fit-exclude-ids")
+    parser.add_argument("--mixed", action="store_true", help="allow members that differ in width, --extra-layers or --fit-exclude-ids")
     parser.add_argument("runs", nargs="+", help="run folders with model_final.pt")
     own = parser.parse_args(argv)
     missing = [run for run in own.runs if not (Path(run) / "model_final.pt").exists()]
@@ -54,8 +55,9 @@ def main(argv=None):
     spec = members[0]["model_spec"]
     config = members[0]["config"]
     may_differ = {"seed", "run_dir", "resume", "threads", "device", "checkpoint_every", "log_every", "stop_after_steps",
-                  "cache_root", "prepare_only", "patience"} | ({"hidden", "fit_exclude_ids"} if own.mixed else set())
-    absent_is_off = {"one_date_per_window", "stop_on_average", "cell_coverage", "compact_inputs"}  # not in the config of older runs
+                  "cache_root", "prepare_only", "patience"} | ({"hidden", "fit_exclude_ids", "extra_layers"} if own.mixed else set())
+    # options that are not in the config of older runs, with the value that means "as before"
+    absent = {"one_date_per_window": False, "stop_on_average": False, "cell_coverage": False, "compact_inputs": False, "extra_layers": "0,0,0"}
     for run, member in zip(own.runs, members):
         for key in ("cell_inside", "one_date_per_window", "compact_inputs"):
             if member["model_spec"].get(key, False) != spec.get(key, False):
@@ -63,8 +65,7 @@ def main(argv=None):
         if member["data"]["sources"].get("roster_sha256") != members[0]["data"]["sources"].get("roster_sha256"):
             raise SystemExit(f"{run} was trained on a different roster than {own.runs[0]}")
         different = sorted(key for key in set(config) | set(member["config"])
-                           if key not in may_differ and member["config"].get(key, False if key in absent_is_off else None)
-                           != config.get(key, False if key in absent_is_off else None))
+                           if key not in may_differ and member["config"].get(key, absent.get(key)) != config.get(key, absent.get(key)))
         if different:
             raise SystemExit(f"{run} differs from {own.runs[0]} in {different}; pass --mixed only for a study of mixed members")
 
@@ -94,7 +95,8 @@ def main(argv=None):
         priors, member_spec = member["priors"], member["model_spec"]
         model = OpticalCompositionModel("optical_mean", priors["composition_prior"], priors["dominant_prior"], priors["purity_prior"],
                                         hidden=member_spec["hidden"], cell_inside=member_spec.get("cell_inside", False),
-                                        compact=member_spec.get("compact_inputs", False)).to(device)
+                                        compact=member_spec.get("compact_inputs", False),
+                                        extra_layers=member_spec.get("extra_layers", (0, 0, 0))).to(device)
         model.load_state_dict(member["model"])
         model.eval()
         data.use_scaler(member["scaler"])
@@ -114,11 +116,13 @@ def main(argv=None):
         return train.validation_metrics(y, mean["composition"], mean["dominant"], mean["purity"])
 
     result = {"stands": int(len(order)), "weights": [m["weights"] for m in members], "device": str(device),
+              "model_spec": [{key: m["model_spec"].get(key) for key in ("hidden", "extra_layers", "cell_inside", "compact_inputs")} for m in members],
               "seconds_per_member": seconds,
               "members": {str(run): train.validation_metrics(y, o["composition"], o["dominant"], o["purity"]) for run, o in zip(own.runs, outputs)},
               "average_of_first": {str(n): scored(n) for n in range(1, len(outputs) + 1)}}
     train.write_json(out / "metrics.json", result)
     np.savez_compressed(out / "predictions.npz", stand_id=data.ids[order], y=y, cells=data.count_numpy[order],
+                        runs=np.array([str(run) for run in own.runs]),  # the order of member_composition
                         composition=np.mean([o["composition"] for o in outputs], axis=0).astype(np.float32),
                         dominant=np.mean([o["dominant"] for o in outputs], axis=0).astype(np.float32),
                         purity=np.mean([o["purity"] for o in outputs], axis=0).astype(np.float32),

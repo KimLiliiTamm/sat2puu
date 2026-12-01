@@ -71,7 +71,7 @@ class OpticalCompositionModel(nn.Module):
     No registry context, annual embedding, height, region or coordinates enter.
     """
     def __init__(self, arm, composition_prior, dominant_prior=None, purity_prior=.5,
-                 hidden=None, heads=4, cell_inside=False, compact=False):
+                 hidden=None, heads=4, cell_inside=False, compact=False, extra_layers=(0, 0, 0)):
         super().__init__()
         if arm not in ARMS:
             raise ValueError(arm)
@@ -89,14 +89,23 @@ class OpticalCompositionModel(nn.Module):
         # original 41 inputs: 18 optical values, 18 visibility flags (always 1 outside masked
         # pretraining) and the 5 date features.
         self.compact = compact
+        # extra_layers: more hidden layers (Linear + GELU) in the observation, cell and stand stage.
+        # (0, 0, 0) is the original network.
+        self.extra_layers = tuple(int(n) for n in extra_layers)
+        if len(self.extra_layers) != 3 or min(self.extra_layers) < 0:
+            raise ValueError("extra_layers must be three counts >= 0")
+
+        def more(count):
+            return [layer for _ in range(count) for layer in (nn.Linear(hidden, hidden), nn.GELU())]
+
         self.observation = nn.Sequential(nn.Linear(len(LIVE_FEATURES) + 5 if compact else 41, hidden), nn.GELU(),
-                                         nn.Linear(hidden, hidden), nn.GELU())
+                                         nn.Linear(hidden, hidden), nn.GELU(), *more(self.extra_layers[0]))
         if arm == "optical_temporal":
             self.qkv = nn.Linear(hidden, 3 * hidden)
             self.attention_out = nn.Linear(hidden, hidden)
             self.temporal_norm = nn.LayerNorm(hidden)
-        self.cell = nn.Sequential(nn.Linear(hidden + int(bool(cell_inside)), hidden), nn.GELU())
-        self.stand = nn.Sequential(nn.Linear(2 * hidden + 2 + int(bool(cell_inside)), hidden), nn.GELU())
+        self.cell = nn.Sequential(nn.Linear(hidden + int(bool(cell_inside)), hidden), nn.GELU(), *more(self.extra_layers[1]))
+        self.stand = nn.Sequential(nn.Linear(2 * hidden + 2 + int(bool(cell_inside)), hidden), nn.GELU(), *more(self.extra_layers[2]))
         if cell_inside == "coverage":
             # Pooling weight of a cell = exp(-softplus(coverage_decay) * (1 - coverage)): 1 for a
             # whole cell, about 0.95 for a cell that is 60 % inside at the start.
