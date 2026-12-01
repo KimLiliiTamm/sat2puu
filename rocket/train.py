@@ -703,9 +703,13 @@ def save_checkpoint(path, model, average, optimizer, progress, setup):
 
 
 def write_final(run_dir, average, progress, setup):
-    """The one file to predict with: the averaged weights of the last epoch when --ema-decay is on
-    (no choice made on validation), otherwise the best-validation trained weights."""
-    if average is not None:
+    """The one file to predict with. With --ema-decay: the averaged weights of the last epoch (no
+    choice made on validation), or of their best validation epoch with --stop-on-average.
+    Without --ema-decay: the best-validation trained weights."""
+    if average is not None and setup["config"]["stop_on_average"]:
+        final = {"model": torch.load(run_dir / "best_average.pt", map_location="cpu", weights_only=False)["model"],
+                 "weights": f"running average of the weights at its best validation epoch {progress['best_average_epoch']}"}
+    elif average is not None:
         final = {"model": average.state_dict(), "weights": f"running average of the weights after epoch {progress['epoch'] - 1}"}
     else:
         final = {"model": torch.load(run_dir / "best.pt", map_location="cpu", weights_only=False)["model"],
@@ -774,6 +778,9 @@ def parse_args(argv=None):
                        help="0: off. Otherwise also keep a running average of the weights with this decay per step, "
                             "validate it every epoch (logged as validation_average) and keep its best as best_average.pt. "
                             "Training, early stopping and best.pt are unaffected")
+    model.add_argument("--stop-on-average", action="store_true",
+                       help="with --ema-decay: --patience counts epochs in which the averaged weights did not improve, and "
+                            "model_final.pt holds the averaged weights of their best epoch (instead of the last epoch)")
     model.add_argument("--weight-decay", type=float, default=1e-3)
     model.add_argument("--grad-clip", type=float, default=1.0)
     model.add_argument("--dominant-weight", type=float, default=0.25)
@@ -790,6 +797,8 @@ def main(argv=None):
     started = time.perf_counter()
     if args.lr_schedule == "cosine" and args.patience < args.max_epochs:
         raise SystemExit("--lr-schedule cosine runs the whole schedule: pass --patience equal to --max-epochs")
+    if args.stop_on_average and not args.ema_decay:
+        raise SystemExit("--stop-on-average needs --ema-decay")
     if args.prepare_only:
         roster, sources, _ = load_roster(args)
         selected, _ = select_stands(roster, args)
@@ -810,11 +819,11 @@ def main(argv=None):
         saved_config = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
         for key in ("tiles_root", "data_root", "tiles", "roster", "seed", "hidden", "batch_size", "bucket_batches", "lr",
                     "lr_schedule", "ema_decay", "max_epochs", "weight_decay", "grad_clip", "dominant_weight", "purity_weight",
-                    "cells_dir", "one_date_per_window", "fit_exclude_ids",
+                    "cells_dir", "one_date_per_window", "fit_exclude_ids", "stop_on_average", "patience",
                     "technical_split", "max_stands",
                     "eligible_column", "stage_column", "allowed_stages", "protected_column", "allow_pilot_roster",
                     "exclude_ids"):
-            saved = saved_config.get(key, False if key == "one_date_per_window" else None)  # absent in older runs
+            saved = saved_config.get(key, False if key in ("one_date_per_window", "stop_on_average") else None)  # absent in older runs
             if saved != getattr(args, key):
                 raise SystemExit(f"--resume with a different {key}: {getattr(args, key)!r} vs saved {saved!r}")
     else:
@@ -914,10 +923,11 @@ def main(argv=None):
     setup = {"scaler": scaler, "priors": priors, "config": vars(args), "data": data_record,
              "model_spec": {"arm": "optical_mean", "hidden": args.hidden, "coverage_cell_scale": "log(50)",
                             "cell_inside": bool(args.cells_dir), "one_date_per_window": args.one_date_per_window,
+                            "stop_on_average": args.stop_on_average,
                             "parameters": model.parameter_counts()}}
     progress = {"epoch": 0, "step_in_epoch": 0, "global_step": 0, "best_objective": None, "best_epoch": None,
                 "epochs_without_improvement": 0, "finished": False,
-                "best_average_objective": None, "best_average_epoch": None}
+                "best_average_objective": None, "best_average_epoch": None, "average_epochs_without_improvement": 0}
     if checkpoint is not None:
         model.load_state_dict(checkpoint["model"])
         if average is not None:
@@ -1021,8 +1031,6 @@ def main(argv=None):
             progress.update({"best_objective": metrics["objective"], "best_epoch": epoch, "epochs_without_improvement": 0})
         else:
             progress["epochs_without_improvement"] += 1
-        stop = progress["epochs_without_improvement"] >= args.patience or progress["epoch"] >= args.max_epochs
-        progress["finished"] = bool(stop)
         record = {"type": "epoch", "epoch": epoch, "train_seconds": train_seconds, "improved": improved,
                   "best_epoch": progress["best_epoch"], "best_objective": progress["best_objective"], "validation": metrics}
         average_note = ""
@@ -1032,10 +1040,16 @@ def main(argv=None):
             average_improved = progress["best_average_objective"] is None \
                 or average_metrics["objective"] < progress["best_average_objective"] - args.min_delta
             if average_improved:
-                progress.update({"best_average_objective": average_metrics["objective"], "best_average_epoch": epoch})
+                progress.update({"best_average_objective": average_metrics["objective"], "best_average_epoch": epoch,
+                                 "average_epochs_without_improvement": 0})
+            else:
+                progress["average_epochs_without_improvement"] = progress.get("average_epochs_without_improvement", 0) + 1
             record.update({"validation_average": average_metrics, "best_average_epoch": progress["best_average_epoch"],
                            "best_average_objective": progress["best_average_objective"]})
             average_note = f" | averaged weights {average_metrics['half_l1_pp']:.2f} pp"
+        waited = progress.get("average_epochs_without_improvement", 0) if args.stop_on_average else progress["epochs_without_improvement"]
+        stop = waited >= args.patience or progress["epoch"] >= args.max_epochs
+        progress["finished"] = bool(stop)
         record.update({"epoch_seconds": time.perf_counter() - epoch_started, "peak_rss_gib": peak_rss_gib(),
                        "peak_gpu_gib": torch.cuda.max_memory_allocated(device) / 2 ** 30 if device.type == "cuda" else None})
         append_jsonl(metrics_path, record)
@@ -1057,7 +1071,9 @@ def main(argv=None):
                         "peak_gpu_gib": torch.cuda.max_memory_allocated(device) / 2 ** 30 if device.type == "cuda" else None})
     write_json(history_path, history)
     write_final(run_dir, average, progress, setup)
-    log(f"Done. Best epoch {progress['best_epoch']} with objective {progress['best_objective']:.5f}; checkpoints in {run_dir}")
+    log(f"Done. Best epoch {progress['best_epoch']} with objective {progress['best_objective']:.5f}"
+        + (f" (averaged weights: epoch {progress['best_average_epoch']}, {progress['best_average_objective']:.5f})" if average is not None else "")
+        + f"; checkpoints in {run_dir}")
     return 0
 
 
