@@ -85,6 +85,39 @@ From docs.hpc.ut.ee:
 - **Data:** Mia's data are only read, and nothing is copied into home directories.
 - **Outputs:** in `runs/`, group-readable (`umask 002`).
 
+## Set up on Rocket (each person, once)
+
+Work in your own folder `/gpfs/helios/projects/sat2puu/users/<your-user>/`, through an OnDemand terminal or SSH to `rocket.hpc.ut.ee`. These are light commands, allowed on the login node; anything heavier runs as a job.
+
+1. **Get the code at this commit or later.** Use one of these:
+   - In an existing clone: `git pull`.
+   - Fresh clone: `git clone git@github.com:KimLiliiTamm/sat2puu.git`. This needs an SSH key added to GitHub. Over HTTPS, use a personal access token as the password.
+   - Without GitHub access on Rocket: download the repository ZIP from GitHub, upload it with the OnDemand Files app, then `unzip -n` it.
+2. **Session settings** (every new terminal):
+   ```bash
+   export UV_CACHE_DIR=/gpfs/helios/projects/sat2puu/.uv-cache; umask 002
+   ```
+3. **uv and Python,** once per person. They are installed into your home:
+   ```bash
+   python3 -m pip install --user uv==0.13.10
+   uv python install 3.12
+   ```
+4. **The environment,** in the code folder. It takes about 20 s from the shared cache:
+   ```bash
+   UV_CONCURRENT_INSTALLS=2 uv sync --locked --exclude-newer P7D --python-preference only-managed
+   uv pip install --python .venv/bin/python pyarrow==26.0.1
+   ```
+5. **Submit jobs from that code folder** (`sbatch rocket/jobs/...`). The jobs use `.venv/bin/python` from the folder they are submitted from, and their logs go to `/gpfs/helios/projects/sat2puu/runs/slurm_logs/`, which already exists.
+6. **Optional:** a `gpu_check` job (about 1 min) confirms your setup before the first real run:
+   ```bash
+   sbatch --time=00:20:00 rocket/jobs/gpu_check.sbatch
+   ```
+
+Anyone in the project group can follow a running job without any setup:
+- `tail -n 20 /gpfs/helios/projects/sat2puu/runs/slurm_logs/sat2puu-train-<jobid>.out`
+- `squeue -u <user>`
+- the run folder under `runs/`
+
 ## Practical notes
 
 - **Environment:**

@@ -31,6 +31,9 @@ Young stands (stage N) stay in the dataset with their stage and are left out of 
 training (decided 24 November 2026). Mean48 is the initial width. Stage ensemble
 training in groups of 4–8. The raw cell values of all chosen scenes are on Rocket; the
 [Rocket guide](rocket/README.md) gives their format, the checks done and what is missing.
+Training on Rocket (setup per person, data selection, checks done on 1 December 2026 and
+the first-run command) is in [Training on Rocket](docs/rocket_training.md). Train only on
+eligible rows of the verified release roster. Calibration and test stay reserved.
 
 ## Archive and operations
 

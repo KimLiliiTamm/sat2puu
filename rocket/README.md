@@ -116,6 +116,7 @@ The verifier reads files in 1 MiB blocks, checks the roster one line at a time, 
 Code and venv live in your own folder under `users/<user>/`, because a venv only works for the user who created it. uv is not installed on Rocket. Put the cache on the project disk with `export UV_CACHE_DIR=/gpfs/helios/projects/sat2puu/.uv-cache`, and use `umask 002` so the team can read results. From the repository root:
 
 ```bash
+python3 -m pip install --user uv==0.13.10   # once per person, into ~/.local/bin
 uv python install 3.12                      # uv-managed Python works inside jobs without modules
 UV_CONCURRENT_INSTALLS=2 uv sync --locked --exclude-newer P7D --python-preference only-managed
 uv pip install --python .venv/bin/python pyarrow==26.0.1   # Parquet support; not in uv.lock
