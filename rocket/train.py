@@ -62,7 +62,7 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from sat2puu.model import (FEATURE_NAMES, SPECIES, OpticalCompositionModel,  # noqa: E402
+from sat2puu.model import (FEATURE_NAMES, LIVE_FEATURES, SPECIES, OpticalCompositionModel,  # noqa: E402
                            multitask_loss, targets_from_composition, validate_inputs)
 
 SHARE_COLUMNS = [f"share_{s}" for s in SPECIES]
@@ -431,7 +431,8 @@ def write_cache_files(rows, temporary):
 class StandData:
     """Every selected stand on one device: flat cell arrays, per-stand offsets, and batches by one gather."""
 
-    def __init__(self, folder, selected, device):
+    def __init__(self, folder, selected, device, compact=False):
+        """compact: keep only the 14 live channels (the four finite fractions are always 1)."""
         info = json.loads((folder / "cache.json").read_text(encoding="utf-8"))
         if info["format"] != CACHE_FORMAT or tuple(info["feature_names"]) != tuple(FEATURE_NAMES):
             raise SystemExit(f"Unexpected cache in {folder}")
@@ -447,13 +448,15 @@ class StandData:
         cells, most = info["cells"], info["date_slots"]
         self.device = device
         # One extra, empty cell at the end: padded positions of a batch point to it.
-        self.x = torch.zeros((cells + 1, most, 18), dtype=torch.float16, device=device)
+        self.features = list(LIVE_FEATURES if compact else FEATURE_NAMES)
+        channels = len(self.features)
+        self.x = torch.zeros((cells + 1, most, channels), dtype=torch.float16, device=device)
         self.mask = torch.zeros((cells + 1, most), dtype=torch.bool, device=device)
         position = 0
         for tile, tile_cells in info["tile_cells"].items():
             tile_x = np.load(folder / f"x_{tile}.npy", mmap_mode="r")
             tile_mask = np.load(folder / f"mask_{tile}.npy", mmap_mode="r")
-            self.x[position:position + tile_cells, :tile_x.shape[1]] = torch.from_numpy(np.array(tile_x[:tile_cells])).to(device)
+            self.x[position:position + tile_cells, :tile_x.shape[1]] = torch.from_numpy(np.array(tile_x[:tile_cells, :, :channels])).to(device)
             self.mask[position:position + tile_cells, :tile_x.shape[1]] = torch.from_numpy(np.array(tile_mask[:tile_cells])).to(device)
             position += tile_cells
         if position != cells:
@@ -471,17 +474,18 @@ class StandData:
     def __len__(self):
         return len(self.ids)
 
-    def load_inside(self, cells_dir):
-        """Per-cell flag `wholly inside the polygon`, from cells_<tile>.parquet (column full_inside).
+    def load_inside(self, cells_dir, column="full_inside"):
+        """Per-cell input from cells_<tile>.parquet: `full_inside` (the cell lies wholly inside the
+        polygon) or `coverage` (the share of the cell's area inside the polygon).
 
-        A stand's cells are packed in the order of its rows in that table. Returns the share of
-        inside cells and a checksum of the flags for the run record.
+        A stand's cells are packed in the order of its rows in that table. Returns the mean value
+        and a checksum of the values for the run record.
         """
-        flags = np.zeros(self.empty, dtype=bool)
+        values = np.zeros(self.empty, dtype=np.float32)
         offset = pd.Series((np.cumsum(self.count_numpy) - self.count_numpy), index=self.ids)
         expected = pd.Series(self.count_numpy, index=self.ids)
         for tile in pd.unique(self.tiles):
-            cells = pd.read_parquet(Path(cells_dir) / f"cells_{tile}.parquet", columns=["stand_id", "full_inside"])
+            cells = pd.read_parquet(Path(cells_dir) / f"cells_{tile}.parquet", columns=["stand_id", column])
             cells["stand_id"] = cells["stand_id"].astype(str)
             cells = cells[cells["stand_id"].isin(set(self.ids[self.tiles == tile]))]
             found = cells["stand_id"].value_counts()
@@ -489,10 +493,13 @@ class StandData:
             if len(found) != len(wanted) or not found.reindex(wanted.index).eq(wanted).all():
                 raise SystemExit(f"cells_{tile}.parquet does not match the packed cell counts")
             position = cells["stand_id"].map(offset).to_numpy() + cells.groupby("stand_id", sort=False).cumcount().to_numpy()
-            flags[position] = cells["full_inside"].to_numpy(dtype=bool)
-        self.inside = torch.zeros(self.empty + 1, dtype=torch.bool, device=self.device)
-        self.inside[:-1] = torch.from_numpy(flags).to(self.device)
-        return float(flags.mean()), hashlib.sha256(flags.tobytes()).hexdigest()
+            values[position] = cells[column].to_numpy(dtype=np.float32)
+        if not (np.isfinite(values).all() and values.min() >= 0 and values.max() <= 1):
+            raise SystemExit(f"`{column}` in {cells_dir} must lie between 0 and 1")
+        self.inside = torch.zeros(self.empty + 1, dtype=torch.float32, device=self.device)
+        self.inside[:-1] = torch.from_numpy(values).to(self.device)
+        digest = hashlib.sha256((values.astype(bool) if column == "full_inside" else values).tobytes()).hexdigest()
+        return float(values.mean()), digest
 
     def keep_one_date_per_window(self):
         """Keep, for every stand, one date per ten-day window: the one with the most valid cells.
@@ -516,12 +523,13 @@ class StandData:
             best = torch.where(in_window, score, -1e9).argmax(1)
             chosen[:, w] = best
             seen[:, w] = in_window.any(1) & (valid.gather(1, best[:, None])[:, 0] > 0)
-        x = torch.zeros((self.empty + 1, windows, 18), dtype=torch.float16, device=self.device)
+        channels = self.x.shape[2]
+        x = torch.zeros((self.empty + 1, windows, channels), dtype=torch.float16, device=self.device)
         mask = torch.zeros((self.empty + 1, windows), dtype=torch.bool, device=self.device)
         for start in range(0, self.empty, 500_000):
             stop = min(start + 500_000, self.empty)
             slot = chosen[stand_of_cell[start:stop]]
-            x[start:stop] = self.x[start:stop].gather(1, slot[..., None].expand(-1, -1, 18))
+            x[start:stop] = self.x[start:stop].gather(1, slot[..., None].expand(-1, -1, channels))
             mask[start:stop] = self.mask[start:stop].gather(1, slot) & seen[stand_of_cell[start:stop]]
         self.x, self.mask = x, mask
         self.dates = torch.where(seen, self.dates.gather(1, chosen), float("nan"))
@@ -533,8 +541,8 @@ class StandData:
         is_fit = torch.zeros(len(self), dtype=torch.bool, device=self.device)
         is_fit[torch.as_tensor(fit_index, device=self.device)] = True
         cell_is_fit = torch.repeat_interleave(is_fit, self.count)
-        total = torch.zeros(18, dtype=torch.float64, device=self.device)
-        squares = torch.zeros(18, dtype=torch.float64, device=self.device)
+        total = torch.zeros(len(self.features), dtype=torch.float64, device=self.device)
+        squares = torch.zeros(len(self.features), dtype=torch.float64, device=self.device)
         count = 0
         for start in range(0, self.empty, 100_000):
             stop = min(start + 100_000, self.empty)
@@ -548,9 +556,9 @@ class StandData:
         mean = (total / count).cpu().numpy()
         std = np.sqrt(np.maximum((squares / count).cpu().numpy() - mean ** 2, 0))
         scale = np.where(std < 1e-6, 1.0, std)
-        return {"feature_names": list(FEATURE_NAMES), "mean": mean.tolist(), "std": std.tolist(),
+        return {"feature_names": self.features, "mean": mean.tolist(), "std": std.tolist(),
                 "scale": scale.tolist(), "observations": int(count), "clip": 8.0, "input_storage": "float16",
-                "constant_channels_scale_1": [FEATURE_NAMES[k] for k in np.flatnonzero(std < 1e-6)]}
+                "constant_channels_scale_1": [self.features[k] for k in np.flatnonzero(std < 1e-6)]}
 
     def use_scaler(self, scaler):
         self.mean = torch.tensor(scaler["mean"], dtype=torch.float32, device=self.device)
@@ -752,6 +760,12 @@ def parse_args(argv=None):
     data.add_argument("--prepare-only", action="store_true", help="build the training cache (a CPU job) and stop")
     data.add_argument("--cells-dir", help="folder with cells_<tile>.parquet; gives every cell the flag `wholly inside the "
                       "polygon` as a model input and lets the model weight edge cells lower (changes the model's inputs)")
+    data.add_argument("--cell-coverage", action="store_true",
+                      help="with --cells-dir: use the column `coverage` (share of the cell's area inside the polygon) "
+                           "instead of the yes/no `full_inside`")
+    data.add_argument("--compact-inputs", action="store_true",
+                      help="leave out the inputs that never vary: the four finite-fraction channels and the 18 "
+                           "visibility flags. The first layer then takes 14 optical values and 5 date features")
     data.add_argument("--one-date-per-window", action="store_true",
                       help="per stand keep one date per ten-day window, the one with the most valid cells (at most 24 "
                            "dates instead of every chosen scene; changes the model's inputs)")
@@ -799,6 +813,8 @@ def main(argv=None):
         raise SystemExit("--lr-schedule cosine runs the whole schedule: pass --patience equal to --max-epochs")
     if args.stop_on_average and not args.ema_decay:
         raise SystemExit("--stop-on-average needs --ema-decay")
+    if args.cell_coverage and not args.cells_dir:
+        raise SystemExit("--cell-coverage needs --cells-dir")
     if args.prepare_only:
         roster, sources, _ = load_roster(args)
         selected, _ = select_stands(roster, args)
@@ -820,10 +836,12 @@ def main(argv=None):
         for key in ("tiles_root", "data_root", "tiles", "roster", "seed", "hidden", "batch_size", "bucket_batches", "lr",
                     "lr_schedule", "ema_decay", "max_epochs", "weight_decay", "grad_clip", "dominant_weight", "purity_weight",
                     "cells_dir", "one_date_per_window", "fit_exclude_ids", "stop_on_average", "patience",
+                    "cell_coverage", "compact_inputs",
                     "technical_split", "max_stands",
                     "eligible_column", "stage_column", "allowed_stages", "protected_column", "allow_pilot_roster",
                     "exclude_ids"):
-            saved = saved_config.get(key, False if key in ("one_date_per_window", "stop_on_average") else None)  # absent in older runs
+            absent = False if key in ("one_date_per_window", "stop_on_average", "cell_coverage", "compact_inputs") else None
+            saved = saved_config.get(key, absent)  # absent in older runs
             if saved != getattr(args, key):
                 raise SystemExit(f"--resume with a different {key}: {getattr(args, key)!r} vs saved {saved!r}")
     else:
@@ -852,13 +870,14 @@ def main(argv=None):
         ledger["cache_build_seconds"] = round(time.perf_counter() - load_started, 1)
         load_started = time.perf_counter()
     log(f"Selected {len(selected):,} of {len(roster):,} roster rows from {len(tiles)} tile(s); loading the cache {folder}")
-    data = StandData(folder, selected, device)
+    data = StandData(folder, selected, device, compact=args.compact_inputs)
     kept = data.kept
     if args.one_date_per_window:
         ledger["mean_dates_kept_per_stand"] = round(data.keep_one_date_per_window(), 2)
     if args.cells_dir:
-        share, ledger["inside_flags_sha256"] = data.load_inside(args.cells_dir)
-        ledger["inside_cell_share"] = round(share, 4)
+        share, digest = data.load_inside(args.cells_dir, "coverage" if args.cell_coverage else "full_inside")
+        names = ("cell_coverage_sha256", "cell_coverage_mean") if args.cell_coverage else ("inside_flags_sha256", "inside_cell_share")
+        ledger[names[0]], ledger[names[1]] = digest, round(share, 4)
     ledger["load_seconds"] = round(time.perf_counter() - load_started, 1)
     ledger["no_valid_observation"] = data.no_observation
     roles = kept["role"].to_numpy()
@@ -907,9 +926,12 @@ def main(argv=None):
         kept[columns].to_csv(run_dir / "stands_used.csv", index=False)
 
     # Model and optimizer.
+    cell_input = "coverage" if args.cell_coverage else bool(args.cells_dir)
+
     def new_model():
         return OpticalCompositionModel("optical_mean", priors["composition_prior"], priors["dominant_prior"],
-                                       priors["purity_prior"], hidden=args.hidden, cell_inside=bool(args.cells_dir)).to(device)
+                                       priors["purity_prior"], hidden=args.hidden, cell_inside=cell_input,
+                                       compact=args.compact_inputs).to(device)
 
     torch.manual_seed(args.seed)
     model = new_model()
@@ -922,7 +944,8 @@ def main(argv=None):
     class_weights = torch.tensor(priors["class_balance_weights"], dtype=torch.float32, device=device)
     setup = {"scaler": scaler, "priors": priors, "config": vars(args), "data": data_record,
              "model_spec": {"arm": "optical_mean", "hidden": args.hidden, "coverage_cell_scale": "log(50)",
-                            "cell_inside": bool(args.cells_dir), "one_date_per_window": args.one_date_per_window,
+                            "cell_inside": cell_input, "compact_inputs": args.compact_inputs,
+                            "one_date_per_window": args.one_date_per_window,
                             "stop_on_average": args.stop_on_average,
                             "parameters": model.parameter_counts()}}
     progress = {"epoch": 0, "step_in_epoch": 0, "global_step": 0, "best_objective": None, "best_epoch": None,
@@ -960,7 +983,9 @@ def main(argv=None):
                       (f"batches bucketed by cell count in chunks of {args.bucket_batches}", bool(args.bucket_batches)),
                       ("cosine learning-rate decay", args.lr_schedule == "cosine"),
                       (f"hidden width {args.hidden}", args.hidden != 48),
-                      ("inside-cell flag as a model input with learned edge-cell weight", bool(args.cells_dir)),
+                      ("inside-cell flag as a model input with learned edge-cell weight", cell_input is True),
+                      ("cell coverage as a model input with a learned weight for partly covered cells", cell_input == "coverage"),
+                      ("compact inputs: 14 optical values and 5 date features, no constant inputs", args.compact_inputs),
                       ("one date per ten-day window per stand", args.one_date_per_window)) if differs]}
     history_path = run_dir / "run_history.json"
     history = json.loads(history_path.read_text(encoding="utf-8")) if history_path.exists() else []

@@ -20,6 +20,9 @@ FEATURE_NAMES = ("B02", "B03", "B04", "B08", "B05", "B06", "B07", "B8A", "B11", 
                  "native10m_B02_std", "native10m_B03_std", "native10m_B04_std", "native10m_B08_std",
                  "native10m_B02_finite_fraction", "native10m_B03_finite_fraction",
                  "native10m_B04_finite_fraction", "native10m_B08_finite_fraction")
+# The four finite-fraction channels are 1 for every accepted observation (an observation is
+# accepted only when all four 10 m subpixels are valid), so compact models leave them out.
+LIVE_FEATURES = FEATURE_NAMES[:14]
 ARMS = ("optical_mean", "optical_mean_wide", "optical_temporal")
 
 
@@ -68,7 +71,7 @@ class OpticalCompositionModel(nn.Module):
     No registry context, annual embedding, height, region or coordinates enter.
     """
     def __init__(self, arm, composition_prior, dominant_prior=None, purity_prior=.5,
-                 hidden=None, heads=4, cell_inside=False):
+                 hidden=None, heads=4, cell_inside=False, compact=False):
         super().__init__()
         if arm not in ARMS:
             raise ValueError(arm)
@@ -78,43 +81,60 @@ class OpticalCompositionModel(nn.Module):
         if not 0 <= purity_prior <= 1:
             raise ValueError("purity_prior must be a train-only probability")
         self.arm, self.hidden, self.heads = arm, hidden, heads
-        # Optional: each cell says whether it lies wholly inside the stand polygon (1) or only
-        # its center does (0, an edge cell). Off by default; earlier checkpoints have no such input.
+        # Optional per-cell input, off by default (earlier checkpoints have none). True: 1 for a cell
+        # wholly inside the stand polygon, 0 for an edge cell (only its center inside). "coverage":
+        # the share of the cell's area inside the polygon, 0-1.
         self.cell_inside = cell_inside
-        #18 normalized optical values +18 visibility flags +5 actual DOY features.
-        self.observation = nn.Sequential(nn.Linear(41, hidden), nn.GELU(),
+        # compact: only the 14 live optical values and the 5 date features enter. Otherwise the
+        # original 41 inputs: 18 optical values, 18 visibility flags (always 1 outside masked
+        # pretraining) and the 5 date features.
+        self.compact = compact
+        self.observation = nn.Sequential(nn.Linear(len(LIVE_FEATURES) + 5 if compact else 41, hidden), nn.GELU(),
                                          nn.Linear(hidden, hidden), nn.GELU())
         if arm == "optical_temporal":
             self.qkv = nn.Linear(hidden, 3 * hidden)
             self.attention_out = nn.Linear(hidden, hidden)
             self.temporal_norm = nn.LayerNorm(hidden)
-        self.cell = nn.Sequential(nn.Linear(hidden + int(cell_inside), hidden), nn.GELU())
-        self.stand = nn.Sequential(nn.Linear(2 * hidden + 2 + int(cell_inside), hidden), nn.GELU())
-        if cell_inside:
+        self.cell = nn.Sequential(nn.Linear(hidden + int(bool(cell_inside)), hidden), nn.GELU())
+        self.stand = nn.Sequential(nn.Linear(2 * hidden + 2 + int(bool(cell_inside)), hidden), nn.GELU())
+        if cell_inside == "coverage":
+            # Pooling weight of a cell = exp(-softplus(coverage_decay) * (1 - coverage)): 1 for a
+            # whole cell, about 0.95 for a cell that is 60 % inside at the start.
+            self.coverage_decay = nn.Parameter(torch.tensor(-2.0))
+        elif cell_inside:
             # Weight of an edge cell in the pooling over cells, sigmoid(3) = 0.95 at the start.
             self.edge_weight = nn.Parameter(torch.tensor(3.0))
         self.composition_head = nn.Linear(hidden, 7)
         self.dominant_head = nn.Linear(hidden, 7)
         self.purity_head = nn.Linear(hidden, 1)
-        self.reconstruction_head = nn.Linear(hidden, 18)
+        if not compact:
+            self.reconstruction_head = nn.Linear(hidden, 18)
         self.register_buffer("composition_prior", _prior(composition_prior, 7))
         self.register_buffer("dominant_prior", _prior(np.full(7, 1 / 7) if dominant_prior is None else dominant_prior, 7))
         self.register_buffer("purity_prior", torch.tensor(float(purity_prior)))
 
     def _encode(self, x, mask, dates, feature_visible=None):
-        if x.ndim != 4 or x.shape[-1] != 18 or mask.shape != x.shape[:-1] or mask.dtype != torch.bool:
-            raise ValueError("x[B,P,T,18], mask[B,P,T] bool required")
+        channels = len(LIVE_FEATURES) if self.compact else 18
+        if x.ndim != 4 or x.shape[-1] != channels or mask.shape != x.shape[:-1] or mask.dtype != torch.bool:
+            raise ValueError(f"x[B,P,T,{channels}], mask[B,P,T] bool required")
         b, p, t, _ = x.shape
         if dates.shape != (b, t) or t == 0 or p == 0:
             raise ValueError("nonempty date and cell axes; dates[B,T] required")
-        if feature_visible is None:
-            feature_visible = mask[..., None].expand_as(x)
-        if feature_visible.shape != x.shape or feature_visible.dtype != torch.bool:
-            raise ValueError("feature visibility must be bool with spectral cube shape")
-        visible = feature_visible & mask[..., None]
-        safe_x = torch.where(visible, x, torch.zeros_like(x))
-        d = date_features(dates.to(x.dtype), mask.any(1))[:, None].expand(b, p, t, 5)
-        h = self.observation(torch.cat((safe_x, visible.to(x.dtype), d), -1))
+        if self.compact:
+            if feature_visible is not None:
+                raise ValueError("masked reconstruction needs a model with the full inputs (compact=False)")
+            safe_x = torch.where(mask[..., None], x, torch.zeros_like(x))
+            d = date_features(dates.to(x.dtype), mask.any(1))[:, None].expand(b, p, t, 5)
+            h = self.observation(torch.cat((safe_x, d), -1))
+        else:
+            if feature_visible is None:
+                feature_visible = mask[..., None].expand_as(x)
+            if feature_visible.shape != x.shape or feature_visible.dtype != torch.bool:
+                raise ValueError("feature visibility must be bool with spectral cube shape")
+            visible = feature_visible & mask[..., None]
+            safe_x = torch.where(visible, x, torch.zeros_like(x))
+            d = date_features(dates.to(x.dtype), mask.any(1))[:, None].expand(b, p, t, 5)
+            h = self.observation(torch.cat((safe_x, visible.to(x.dtype), d), -1))
         if self.arm == "optical_temporal":
             width = self.hidden // self.heads
             q, k, v = self.qkv(h).reshape(b, p, t, 3, self.heads, width).unbind(3)
@@ -139,8 +159,12 @@ class OpticalCompositionModel(nn.Module):
         h = torch.where(present[..., None], h, torch.zeros_like(h))
         count = present.sum(1).clamp_min(1)[:, None]
         if self.cell_inside:
-            # Edge cells count with a learned weight below 1; a stand of edge cells only is unaffected.
-            weight = (flag + (1 - flag) * self.edge_weight.sigmoid()) * present
+            if self.cell_inside == "coverage":
+                # Partly covered cells count less, by a learned rate.
+                weight = torch.exp(-F.softplus(self.coverage_decay) * (1 - flag)) * present
+            else:
+                # Edge cells count with a learned weight below 1; a stand of edge cells only is unaffected.
+                weight = (flag + (1 - flag) * self.edge_weight.sigmoid()) * present
             total = weight.sum(1).clamp_min(1e-6)[:, None]
             mean = (h * weight[..., None]).sum(1) / total
             variance = ((h.square() * weight[..., None]).sum(1) / total - mean.square()).clamp_min(0)
@@ -154,7 +178,7 @@ class OpticalCompositionModel(nn.Module):
         observations = mask.sum((1, 2)).to(x.dtype)
         coverage = torch.stack((torch.log1p(present.sum(1).to(x.dtype)) / np.log(50),
                                 observations / (count[:, 0] * slots)), 1)
-        if self.cell_inside:  # share of the stand's observed cells that are wholly inside
+        if self.cell_inside:  # share of the stand's observed cells that are wholly inside (or their mean coverage)
             coverage = torch.cat((coverage, ((flag * present).sum(1) / count[:, 0])[:, None]), 1)
         pooled = self.stand(torch.cat((mean, std, coverage), -1))
         observed = present.any(1)
@@ -174,6 +198,8 @@ class OpticalCompositionModel(nn.Module):
         retain their actual dates and zero-visible flags, but no withheld bands.
         The caller retains detached x and the target mask for loss calculation.
         """
+        if self.compact:
+            raise ValueError("masked reconstruction needs a model with the full inputs (compact=False)")
         if withheld.shape != x.shape or withheld.dtype != torch.bool:
             raise ValueError("withheld must be bool B x P x T x18")
         visible = mask[..., None] & ~withheld
@@ -181,7 +207,7 @@ class OpticalCompositionModel(nn.Module):
 
     def parameter_counts(self):
         all_parameters = sum(p.numel() for p in self.parameters())
-        decoder = sum(p.numel() for p in self.reconstruction_head.parameters())
+        decoder = 0 if self.compact else sum(p.numel() for p in self.reconstruction_head.parameters())
         return {"all": all_parameters, "supervised": all_parameters - decoder,
                 "reconstruction_decoder": decoder, "hidden": self.hidden}
 

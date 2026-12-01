@@ -55,26 +55,31 @@ def main(argv=None):
     config = members[0]["config"]
     may_differ = {"seed", "run_dir", "resume", "threads", "device", "checkpoint_every", "log_every", "stop_after_steps",
                   "cache_root", "prepare_only", "patience"} | ({"hidden", "fit_exclude_ids"} if own.mixed else set())
+    absent_is_off = {"one_date_per_window", "stop_on_average", "cell_coverage", "compact_inputs"}  # not in the config of older runs
     for run, member in zip(own.runs, members):
-        for key in ("cell_inside", "one_date_per_window"):
+        for key in ("cell_inside", "one_date_per_window", "compact_inputs"):
             if member["model_spec"].get(key, False) != spec.get(key, False):
                 raise SystemExit(f"{run} was trained with a different {key} than {own.runs[0]}")
         if member["data"]["sources"].get("roster_sha256") != members[0]["data"]["sources"].get("roster_sha256"):
             raise SystemExit(f"{run} was trained on a different roster than {own.runs[0]}")
         different = sorted(key for key in set(config) | set(member["config"])
-                           if key not in may_differ and member["config"].get(key) != config.get(key))
+                           if key not in may_differ and member["config"].get(key, False if key in absent_is_off else None)
+                           != config.get(key, False if key in absent_is_off else None))
         if different:
             raise SystemExit(f"{run} differs from {own.runs[0]} in {different}; pass --mixed only for a study of mixed members")
 
     # the same selection and input preparation as the training runs
     args = train.parse_args(["--roster", own.roster, "--cache-root", own.cache_root, "--run-dir", str(out)])
+    for key in ("tiles", "eligible_column", "stage_column", "allowed_stages", "protected_column", "allow_pilot_roster", "exclude_ids",
+                "technical_split", "technical_validation_fraction", "max_stands", "seed"):  # the stands the runs were trained with
+        setattr(args, key, config[key])
     roster, sources, _ = train.load_roster(args)
     selected, _ = train.select_stands(roster, args)
-    data = train.StandData(train.cache_folder(args, selected, sources), selected, device)
+    data = train.StandData(train.cache_folder(args, selected, sources), selected, device, compact=spec.get("compact_inputs", False))
     if spec.get("one_date_per_window", False):
         data.keep_one_date_per_window()
     if spec.get("cell_inside", False):
-        data.load_inside(config["cells_dir"])
+        data.load_inside(config["cells_dir"], "coverage" if spec["cell_inside"] == "coverage" else "full_inside")
     validation = np.flatnonzero(data.kept["role"].to_numpy() == "validation")
     by_size = validation[np.argsort(data.count_numpy[validation], kind="stable")]
     batches = [by_size[start:start + 256] for start in range(0, len(by_size), 256)]
@@ -88,7 +93,8 @@ def main(argv=None):
         started = time.perf_counter()
         priors, member_spec = member["priors"], member["model_spec"]
         model = OpticalCompositionModel("optical_mean", priors["composition_prior"], priors["dominant_prior"], priors["purity_prior"],
-                                        hidden=member_spec["hidden"], cell_inside=member_spec.get("cell_inside", False)).to(device)
+                                        hidden=member_spec["hidden"], cell_inside=member_spec.get("cell_inside", False),
+                                        compact=member_spec.get("compact_inputs", False)).to(device)
         model.load_state_dict(member["model"])
         model.eval()
         data.use_scaler(member["scaler"])

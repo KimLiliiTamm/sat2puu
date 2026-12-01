@@ -49,7 +49,7 @@ def write_tile(folder, tile_index, stands, max_cells, slots, shard_size, rng):
     in_test_cells = rng.random(stands) < 0.10
 
     rows = []
-    inside_flags = {}
+    inside_flags, coverage = {}, {}
     for shard_number, start in enumerate(range(0, stands, shard_size)):
         members = np.arange(start, min(start + shard_size, stands))
         p = int(cells[members].max())
@@ -61,10 +61,11 @@ def write_tile(folder, tile_index, stands, max_cells, slots, shard_size, rng):
             if stand % 97 == 5:
                 clear[:] = False  # a few stands without any valid observation
             spectrum = 0.08 + shares[stand] @ signature
-            # cells not wholly inside the polygon (edge cells) are half the neighbouring stand
+            # cells not wholly inside the polygon (edge cells) are partly the neighbouring stand
             inside_flags[stand] = rng.random(c) < 0.5
+            coverage[stand] = np.where(inside_flags[stand], 1.0, rng.uniform(0.3, 0.95, c))
             neighbour = 0.08 + shares[(stand + 1) % stands] @ signature
-            cell_spectrum = np.where(inside_flags[stand][:, None], spectrum, 0.5 * (spectrum + neighbour))
+            cell_spectrum = coverage[stand][:, None] * spectrum + (1 - coverage[stand][:, None]) * neighbour
             values = cell_spectrum[:, None, :] + rng.normal(0, 0.02, size=(c, slots, 18)).astype(np.float32)
             values[..., 10:14] = np.abs(values[..., 10:14]) * 0.2
             values[..., 14:] = 1.0
@@ -94,7 +95,8 @@ def write_tile(folder, tile_index, stands, max_cells, slots, shard_size, rng):
     reference = folder.parent / "reference"
     reference.mkdir(exist_ok=True)
     pd.DataFrame({"stand_id": np.concatenate([np.full(int(cells[s]), 1_000_000 * (tile_index + 1) + s) for s in order]),
-                  "full_inside": np.concatenate([inside_flags[s] for s in order])}).to_parquet(
+                  "full_inside": np.concatenate([inside_flags[s] for s in order]),
+                  "coverage": np.concatenate([coverage[s] for s in order])}).to_parquet(
         reference / f"cells_{folder.name}.parquet", index=False)
     (folder / "pilot_info.json").write_text(json.dumps({"synthetic": True, "stands": stands}), encoding="utf-8")
     files = sorted(p for p in folder.rglob("*") if p.is_file() and p.name != "checksums.json")
