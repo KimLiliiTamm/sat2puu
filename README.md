@@ -37,12 +37,16 @@ Its Ridge/RF fits are teaching baselines, not a replacement for the existing NN.
 - `scripts/`: the Rocket data pipeline. `00_labels.py` builds stand labels from the forest register, `01_scenes.py` chooses scenes and cells, `02_download.py` downloads the scenes and extracts cell values.
 - `rocket/`: [dataset guide](rocket/README.md), package tool and data checks.
 - `metsaregister_check/`: [checks of the forest register WFS](metsaregister_check/README.md).
+- `demo/`: [map demo of the final model](demo/README.md): a local web app with the register's stands, the test results, a live model run on any stand or drawn area, and a viewer for the satellite data.
 - `docs/`: [data](docs/data.md), [model](docs/model.md), [architecture choice](docs/architecture_choice.md), [SR2 comparison with Liis's recipe](docs/benchmark.md), [research findings](docs/research.md), [training on Rocket: setup, checks and results](docs/rocket_training.md), [experiment log](docs/experiments.md).
 
 The **26.6 MB data ZIP is a Release asset**, outside Git history. It contains 1,400 known
 seen development stands, 1,624 year views and small native examples. Models, partner
 archives, full datasets, run dumps and local environments are excluded. No Git LFS.
 The lock preserves the existing project environment, including PyTorch for model work.
+
+The final model (four networks, 17 MB) and the map demo's data are a second Release asset
+(`demo-model-2026-12-02`, 221 MB); `python -m demo.setup_data --download` fetches it.
 
 ## Working together
 

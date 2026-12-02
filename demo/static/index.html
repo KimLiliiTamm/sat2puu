@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tree species from Sentinel-2</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+<link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css"
+      integrity="sha384-nfYqa/3Xh7kCl9/bO8fCcmqGuhuVWAle+CQgdE/LdgaQiO6fSkKh8C0fLdCVrrQJ" crossorigin="anonymous">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/viewer.css">
+</head>
+<body>
+
+<header class="topbar">
+  <h1>Tree species from Sentinel-2</h1>
+
+  <form class="finder" id="finder" role="search">
+    <label for="find-id" class="visually-hidden">Stand id</label>
+    <input id="find-id" name="id" inputmode="numeric" autocomplete="off" placeholder="Stand id" title="Forest register stand id, for example 2174770">
+    <button type="submit">Find</button>
+    <p id="find-message" class="find-message" role="status"></p>
+  </form>
+  <button type="button" id="random-test">Random test stand</button>
+
+  <div class="topbar-end">
+    <button type="button" id="about-button" popovertarget="about-popover" aria-haspopup="true">About</button>
+  </div>
+
+  <div id="about-popover" class="popover about" popover aria-label="About"></div>
+</header>
+
+<main class="workspace">
+  <div id="map" aria-label="Map of forest stands"></div>
+  <aside id="view-panel" class="view-panel" aria-label="View options">
+    <div class="view-head">
+      <h2>View</h2>
+      <button type="button" id="view-fold" class="view-fold" aria-controls="view-body" aria-expanded="true" title="Fold away">
+        <span aria-hidden="true">‹</span><span class="visually-hidden">Fold the view options away</span>
+      </button>
+    </div>
+    <div id="view-body" class="view-body">
+      <div id="view-options" class="view-options"></div>
+      <div id="legend" class="legend" aria-label="Legend"></div>
+    </div>
+  </aside>
+  <p id="map-status" class="map-status" role="status"></p>
+
+  <button type="button" id="panel-toggle" class="panel-toggle" aria-controls="panel" aria-expanded="true" title="Hide panel">
+    <span aria-hidden="true">›</span><span class="visually-hidden">Hide panel</span>
+  </button>
+  <aside id="panel" class="panel" aria-label="Selected stand">
+    <div id="panel-body" class="panel-body">
+      <p class="empty">Click a stand on the map, search for a stand id, or draw an area.</p>
+    </div>
+  </aside>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.js"
+        integrity="sha384-7CTDkMmRSjHvjl8ftuwzLq/ogrEnsuNoi3825eH06KuMNWWwcfaNIHol5+I3EAzO" crossorigin="anonymous"></script>
+<script src="/viewer.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
