@@ -71,7 +71,9 @@ Functions:
   `summary()` -> per set counts and mean errors (equal to `final_metrics.json`);
   `overview(set)` -> FeatureCollection of the EPSG:3301 5 km squares (floor(x / 5000), floor(y / 5000)
   of each polygon's representative point) as WGS84 polygons, properties `square, stands, error_pp,
-  error_uncorrected_pp`.
+  error_uncorrected_pp, expected_error_pp` (mean) and `main_species` (the register's main species of most of the
+  square's stands). `test_errors_by_species()` -> the test stands' sorted errors per number of register species
+  (shares of at least 5 %; 5 stands for five or more).
 
 ## Register (`demo/register.py`)
 
@@ -117,7 +119,7 @@ Confidence comes from the expected error: below 10 pp `high`, below 20 `medium`,
   FeatureCollection with `confidence` added to every feature (defaults: `sets=test`, limit 1-20000).
 - `GET /api/scored/<stand_id>` -> the store's record plus `spread` (the four sub-networks through the final step, as in a job result), `ineligibility_reason`, `stage_name`
   (clearing, regenerating, young, pole, middle-aged, maturing, mature; null for an unknown code),
-  `confidence`, `in_scope`, `scope_reasons` (plain texts), `badge`; 404 when not scored.
+  `confidence`, `in_scope`, `scope_reasons` (plain texts), `badge`, `peers`; 404 when not scored.
 - `GET /api/scored/random?set=test&min_cells=10` -> `{stand_id, lon, lat}`.
 - `GET /api/overview?set=test` -> the store's 5 km squares.
 - `GET /api/find?id=...` -> `{stand_id, lon, lat, bbox, source: "scored" | "register"}`; 404 when neither.
@@ -126,6 +128,9 @@ Confidence comes from the expected error: below 10 pp `high`, below 20 `medium`,
 - `GET /api/register/stand?id=...` or `?lon=..&lat=..` (inside Estonia) -> the register record
   without `geometry_3301`, plus `role`, `ineligibility_reason`, `stage_name`, `in_scope`,
   `scope_reasons`, `badge`; 404 when no stand is there.
+
+`peers` (also in a job result with a label): `{species, or_more, stands, better_than_percent, typical_error_pp}`: how the
+stand's error compares with the test stands of as many register species (a stand of many species is harder than a pure one).
 
 `badge`: `"test stand"`, `"training stand"` (role fit), `"validation stand"`, `"calibration stand"`,
 `"not used"` (protected or not-used roster stands), null (not in the roster). A scored stand is in
@@ -143,7 +148,7 @@ scope when the run used it or, for the other scored stands, when its stage is po
   `{kind: "stand" | "drawn", tile, cells: {used, total, geojson (20 m squares, WGS84, properties
   index and coverage)}, dates: [{date, clear_cells, valid_cells}] (time order; two scenes of one day
   give two entries), shares [7], spread [4][7], expected_error_pp, confidence, label: {shares,
-  inventoried} | null, error_pp | null, matches_stored: true | false | null, outside_estonia,
+  inventoried} | null, error_pp | null, peers | null, matches_stored: true | false | null, outside_estonia,
   stats: {seconds, files_read, from_cache}}`.
   `shares` is the model's prediction; `spread` the four sub-networks, each through the same final
   step, for the ticks. `label`: a scored stand's stored register shares and inventory date, another

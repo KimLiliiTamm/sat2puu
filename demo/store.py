@@ -185,6 +185,19 @@ def confidence_groups(high_below, medium_below):
     return {name: {"stands": stands, "percent": percent, "error_pp": error} for name, stands, percent, error in rows}
 
 
+def test_errors_by_species():
+    """The test stands' share errors grouped by how many species the register gives the stand
+    (shares of at least 5 %; 5 stands for five or more): {count: sorted errors}. For comparing a
+    stand with stands like it: a stand of many species is harder than a pure one."""
+    with connect() as connection:
+        rows = connection.execute("select register, error_pp from scored where set_name = 'test'").fetchall()
+    groups = {}
+    for register, error in rows:
+        count = min(int((np.frombuffer(register, dtype="<f8") >= 0.05).sum()), 5)
+        groups.setdefault(count, []).append(error)
+    return {count: np.sort(errors) for count, errors in groups.items()}
+
+
 def occupied_squares():
     """The 5 km squares (floor(x / 5000), floor(y / 5000) in EPSG:3301) that hold a scored stand."""
     with connect() as connection:
@@ -193,12 +206,26 @@ def occupied_squares():
 
 def overview(set_name):
     """5 km squares (EPSG:3301 grid, floor(x / 5000), floor(y / 5000) of each polygon's representative
-    point) with the set's stand count and mean share errors, as a GeoJSON FeatureCollection in WGS84."""
+    point) with the set's stand count, mean share errors, mean expected error and the most common
+    main species of the register (ties go to the first in species order), as GeoJSON in WGS84."""
     check_sets([set_name])
     with connect() as connection:
         rows = connection.execute("select square_x, square_y, stands, error_pp, error_uncorrected_pp, geometry from overview "
                                   "where set_name = ? order by square_x, square_y", (set_name,)).fetchall()
+        expected = {(x, y): value for x, y, value in connection.execute(
+            "select g.square_x, g.square_y, avg(s.expected_error_pp) from scored s join scored_geometry g on g.stand_id = s.stand_id "
+            "where s.set_name = ? group by g.square_x, g.square_y", (set_name,))}
+        counts = connection.execute(
+            "select g.square_x, g.square_y, s.dominant_register, count(*) from scored s join scored_geometry g on g.stand_id = s.stand_id "
+            "where s.set_name = ? and s.dominant_register is not null group by g.square_x, g.square_y, s.dominant_register", (set_name,)).fetchall()
+    main = {}
+    for x, y, species, n in counts:
+        best = main.get((x, y))
+        if best is None or (n, -SPECIES.index(species)) > (best[1], -SPECIES.index(best[0])):
+            main[(x, y)] = (species, n)
     features = [{"type": "Feature", "geometry": json.loads(row[5]),
-                 "properties": {"square": [row[0], row[1]], "stands": row[2], "error_pp": row[3], "error_uncorrected_pp": row[4]}}
+                 "properties": {"square": [row[0], row[1]], "stands": row[2], "error_pp": row[3], "error_uncorrected_pp": row[4],
+                                "expected_error_pp": expected.get((row[0], row[1])),
+                                "main_species": main.get((row[0], row[1]), (None, 0))[0]}}
                 for row in rows]
     return {"type": "FeatureCollection", "features": features}

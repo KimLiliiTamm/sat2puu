@@ -71,6 +71,24 @@ input:not([type]) {
   font-size: 12px; line-height: 1.4; font-weight: 400; overflow-wrap: break-word; pointer-events: none;
 }
 
+/* the one loading sign: a small ring that turns, in the colour of the text around it */
+.spinner {
+  display: inline-block; flex: none; width: 0.9em; height: 0.9em; vertical-align: -0.12em;
+  border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  opacity: 0.7; animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 50% { opacity: 0.25; } }
+/* a busy button keeps its size: the text steps aside for the spinner, so that nothing beside it moves */
+button.busy { position: relative; color: transparent; cursor: progress; }
+button.busy::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 0.85em; height: 0.85em; margin: -0.425em 0 0 -0.425em;
+  border: 1.5px solid var(--ink); border-right-color: transparent; border-radius: 50%;
+  opacity: 0.7; animation: spin 0.8s linear infinite;
+}
+/* a value still on its way */
+.skeleton { display: inline-block; width: 4.5em; height: 0.7em; border-radius: 3px; background: #eceef0; vertical-align: -0.05em; animation: pulse 1.6s ease-in-out infinite; }
+
 /* ------------------------------------------------------------ header */
 
 .topbar {
@@ -213,11 +231,27 @@ body.view-closed .leaflet-top.leaflet-left { top: 38px; }
   position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 1000;
   display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none;
 }
-.map-status span {
+.status-line {
+  display: inline-flex; align-items: center; gap: 6px;
   background: rgba(255, 255, 255, 0.94); border-radius: 12px; padding: 2px 10px; font-size: 12px;
   color: var(--ink-2); box-shadow: 0 1px 4px rgba(29, 34, 38, 0.12);
 }
-.map-status span.error { color: #a32223; }
+.status-line.error { color: #a32223; }
+/* a quick load shows nothing; one that takes a moment fades in */
+.status-line.busy { animation: appear 0.15s ease-out 0.2s backwards; }
+@keyframes appear { from { opacity: 0; } }
+
+/* base-map tiles loading: a thin line sliding along the map's top edge */
+.tile-progress {
+  position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 1001; overflow: hidden;
+  pointer-events: none; opacity: 0; transition: opacity 0.2s;
+}
+.tile-progress.on { opacity: 1; transition-delay: 0.3s; }
+.tile-progress::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 30%; background: rgba(27, 100, 190, 0.7);
+  animation: slide 1.4s ease-in-out infinite;
+}
+.tile-progress:not(.on)::after { animation: none; }
 
 /* ------------------------------------------------------------ panel */
 
@@ -259,7 +293,13 @@ body.panel-closed .panel-toggle span[aria-hidden] { display: inline-block; trans
 .facts dt { color: var(--ink-2); }
 .facts dd { margin: 0; font-variant-numeric: tabular-nums; }
 .facts.small { font-size: 12.5px; }
-.loading { margin-top: 8px; }
+/* places kept for what is still loading */
+.panel .block.waiting { display: flex; align-items: center; justify-content: center; min-height: 48px; color: var(--ink-3); }
+.panel .block.waiting.chart-size { min-height: 300px; }
+/* looks like the folded line it will become */
+.panel .waiting-line { display: flex; align-items: center; gap: 6px; margin-top: 12px; min-height: 24px; color: var(--ink-3); font-size: 13px; }
+.waiting-line::before { content: "›"; font-size: 16px; line-height: 1; }
+.waiting-line .spinner { margin-left: 2px; }
 
 .block { margin-top: 18px; }
 .panel section.block { padding-top: 16px; border-top: 1px solid var(--line); }
@@ -305,7 +345,7 @@ body.panel-closed .panel-toggle span[aria-hidden] { display: inline-block; trans
 
 /* ------------------------------------------------------------ run */
 
-.run .progress-text { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.run .progress-text { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .progress-bar { height: 5px; background: #e8ebed; border-radius: 3px; overflow: hidden; margin-top: 6px; }
 .progress-bar span { display: block; height: 100%; background: var(--ink); width: 0; transition: width 0.3s; }
 .progress-bar.indeterminate span { width: 30%; animation: slide 1.2s ease-in-out infinite; }
@@ -353,4 +393,9 @@ table.rows th { font-weight: 600; color: var(--ink-2); font-size: 12px; }
 @media (prefers-reduced-motion: reduce) {
   .progress-bar span, .switch input, .switch input::after, .chart-toggle input, .chart-toggle input::after, details.fold > summary::before { transition: none; }
   .progress-bar.indeterminate span { animation: none; width: 100%; opacity: 0.4; }
+  /* no turning or sliding: the signs pulse slowly instead */
+  .spinner { animation: pulse 1.6s ease-in-out infinite; border-right-color: currentColor; }
+  button.busy::before { animation: pulse 1.6s ease-in-out infinite; border-right-color: var(--ink); }
+  .tile-progress::after { animation: pulse 1.6s ease-in-out infinite; width: 100%; }
+  .status-line.busy { animation: none; }
 }

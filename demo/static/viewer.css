@@ -53,8 +53,52 @@
 }
 .sv-close:hover { background: var(--plane, #f2f3f1); color: var(--ink, #1d2226); }
 
-.sv-status { padding: 40px 18px; color: var(--ink-2, #555c63); }
+.sv-overlay [hidden] { display: none !important; }
+
+/* loading: a small spinner and a few words in the middle of the panel */
+.sv-status {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 18px;
+  color: var(--ink-2, #555c63);
+}
 .sv-status.sv-error { color: var(--ink, #1d2226); }
+.sv-spinner {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--line, #dde0e3);
+  border-top-color: var(--ink-2, #555c63);
+  border-radius: 50%;
+  animation: sv-spin 0.8s linear infinite;
+}
+@keyframes sv-spin { to { transform: rotate(360deg); } }
+
+/* redrawing after a change: appears only when it takes more than a moment */
+.sv-busy {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px 4px 7px;
+  border-radius: 999px;
+  background: var(--surface, #ffffff);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+  color: var(--ink-2, #555c63);
+  font-size: 12px;
+  animation: sv-appear 0.15s ease-out 0.12s both;
+}
+.sv-busy .sv-spinner { width: 13px; height: 13px; border-width: 1.5px; }
+@keyframes sv-appear { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sv-spinner { animation-duration: 2.4s; }
+}
 
 .sv-overlay button:focus-visible,
 .sv-overlay select:focus-visible,
@@ -220,6 +264,7 @@
   gap: 8px;
 }
 .sv-large {
+  position: relative;
   flex: 1;
   min-height: 160px;
   display: grid;
@@ -233,6 +278,7 @@
 .sv-readout { min-height: 50px; font-variant-numeric: tabular-nums; }
 .sv-readout-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 20px; }
 .sv-readout-date { font-weight: 600; }
+.sv-readout-facts { display: contents; }
 .sv-muted { color: var(--ink-2, #555c63); }
 .sv-hint { color: var(--ink-3, #80878e); }
 .sv-index { display: inline-flex; gap: 12px; }

@@ -188,6 +188,18 @@ def confidence(expected_error_pp):
     return "low"
 
 
+def peers(label_shares, error_pp):
+    """How this stand's error compares with the test stands of as many species: a stand of five
+    species is harder than a pure one, so the comparison is with stands like it."""
+    count = min(int((np.asarray(label_shares, dtype=np.float64) >= 0.05).sum()), 5)
+    errors = PEER_ERRORS.get(count)
+    if errors is None or error_pp is None:
+        return None
+    worse = len(errors) - int(np.searchsorted(errors, error_pp, side="right"))  # test stands with a larger error
+    return {"species": count, "or_more": count == 5, "stands": int(len(errors)),
+            "better_than_percent": round(100.0 * worse / len(errors)), "typical_error_pp": float(np.median(errors))}
+
+
 def badge(role):
     """The one badge of a stand: test, training, validation or calibration stand, not used, or None
     for a stand the dataset did not have."""
@@ -220,6 +232,7 @@ META = None
 SQUARES = set()
 JOBS = OrderedDict()  # job id -> job dict, oldest first
 JOBS_LOCK = threading.Lock()
+PEER_ERRORS = {}  # species count -> the test stands' sorted share errors, filled at start
 WITH_PIXELS = []  # ids of the finished jobs that still hold their pictures, oldest first
 WAITING = queue.Queue()
 
@@ -400,7 +413,8 @@ def run_job(job):
               "cells": {"used": len(cells["row"]), "total": int(cells["cells_total"]), "geojson": cell_squares(cells, prepared["epsg"])},
               "dates": dates, "shares": shares.tolist(), "spread": spread.tolist(),
               "expected_error_pp": expected, "confidence": confidence(expected),
-              "label": label, "error_pp": error_pp, "matches_stored": matches, "outside_estonia": bool(outside),
+              "label": label, "error_pp": error_pp, "peers": peers(label["shares"], error_pp) if label else None,
+              "matches_stored": matches, "outside_estonia": bool(outside),
               "stats": {"seconds": round(time.perf_counter() - started, 1), "files_read": stats["files_read"],
                         "from_cache": stats["from_cache"]}}
     return result, pictures(prepared, scenes, dates, order)
@@ -495,7 +509,8 @@ def get_scored_stand(stand_id):
     spread = calibration.apply_correction(ENSEMBLE.correction, np.asarray(record["members"], dtype=np.float64))
     return {**record, "spread": spread.tolist(), "ineligibility_reason": roster["ineligibility_reason"] if roster else None,
             "stage_name": register.stage_name(record["stage"]), "confidence": confidence(record["expected_error_pp"]),
-            "in_scope": not reasons, "scope_reasons": reasons, "badge": badge(record["role"])}
+            "in_scope": not reasons, "scope_reasons": reasons, "badge": badge(record["role"]),
+            "peers": peers(record["register_shares"], record["error_pp"])}
 
 
 def get_overview(query):
@@ -693,6 +708,7 @@ def main():
     ENSEMBLE = pipeline.Ensemble()
     META = build_meta()
     SQUARES.update(store.occupied_squares())
+    PEER_ERRORS.update(store.test_errors_by_species())
     threading.Thread(target=worker, daemon=True).start()
     server = ThreadingHTTPServer((HOST, PORT if len(sys.argv) < 2 else int(sys.argv[1])), Handler)
     print(f"serving on http://{HOST}:{server.server_address[1]}", flush=True)

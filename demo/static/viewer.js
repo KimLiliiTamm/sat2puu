@@ -117,6 +117,36 @@
     return v == null || !isFinite(v) ? "–" : v.toFixed(digits);
   }
 
+  // resolves after the browser has painted once, so that a spinner shows before heavy work
+  function nextPaint() {
+    return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+  }
+
+  // a hover text for the page's tooltip. once the tooltip has moved an element's title to data-tip,
+  // the new text goes there too: a fresh title under a resting pointer would bring the browser's own tooltip
+  function setHover(node, text) {
+    if (!node.hasAttribute("data-tip")) {
+      if (text) node.title = text;
+      else node.removeAttribute("title");
+      return;
+    }
+    const slot = node.dataset.tipAria; // where the tooltip copied the text for screen readers
+    if (text) {
+      node.dataset.tip = text;
+      if (slot && node.getAttribute("aria-label") !== text) node.setAttribute(slot, text);
+    } else {
+      node.removeAttribute("data-tip");
+      if (slot) node.removeAttribute(slot);
+    }
+  }
+
+  function spinner(text, cls) {
+    const box = el("div", cls);
+    box.setAttribute("role", "status");
+    box.append(el("span", "sv-spinner"), el("span", null, text));
+    return box;
+  }
+
   // ---------------------------------------------------------------- data
 
   function readPayload(p) {
@@ -451,8 +481,16 @@
 
   // ---------------------------------------------------------------- the viewer
 
+  let current = null; // the open viewer: { close, opener }; one at a time
+
   window.openSatelliteViewer = function ({ jobId, title, onGone }) {
-    const opener = document.activeElement;
+    let opener = document.activeElement;
+    if (current) { // a second open replaces the first; focus later goes back to the first one's opener
+      opener = current.opener;
+      current.close(false);
+    }
+    let closed = false;
+    const controller = new AbortController();
     const state = {
       data: null, display: "true", dim: true, modelView: true, selected: 0,
       sources: null, stretch: null, thumbs: [], chart: null, hover: null,
@@ -478,18 +516,26 @@
     header.append(heading, subtitle, closeButton);
     panel.appendChild(header);
 
-    const status = el("div", "sv-status", "Loading satellite data…");
+    const status = spinner("Loading satellite data…", "sv-status");
     panel.appendChild(status);
     document.body.appendChild(overlay);
     closeButton.focus();
 
-    function close() {
+    // removes everything: the fetch, listeners, the pending frame and the elements (so that the page's
+    // tooltip sees its target disconnected)
+    function close(restoreFocus = true) {
+      if (closed) return;
+      closed = true;
+      if (current && current.close === close) current = null;
+      controller.abort();
       document.removeEventListener("keydown", onKey, true);
       window.removeEventListener("resize", onResize);
+      cancelAnimationFrame(resizeFrame);
       overlay.remove();
-      if (opener && typeof opener.focus === "function" && document.contains(opener)) opener.focus();
+      if (restoreFocus && opener && typeof opener.focus === "function" && opener.isConnected) opener.focus();
     }
-    closeButton.addEventListener("click", close);
+    current = { close, opener };
+    closeButton.addEventListener("click", () => close());
     overlay.addEventListener("mousedown", (e) => { if (e.target === overlay) close(); });
 
     function onKey(e) {
@@ -516,30 +562,38 @@
     }
     window.addEventListener("resize", onResize);
 
-    // ---- load
-    fetch(`/api/jobs/${encodeURIComponent(jobId)}/pixels`)
-      .then((response) => {
+    // ---- load: the spinner stays until the first pictures are drawn
+    load();
+
+    async function load() {
+      try {
+        const response = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/pixels`, { signal: controller.signal });
         if (response.status === 410 || response.status === 404) {
           if (onGone) onGone();
           throw new Error("Run the model again to see its satellite data.");
         }
         if (!response.ok) throw new Error("The satellite data could not be loaded.");
-        return response.json();
-      })
-      .then((payload) => {
-        if (!document.contains(overlay)) return;
+        const payload = await response.json();
+        if (closed) return;
+        await nextPaint();
+        if (closed) return;
         state.data = readPayload(payload);
+        await nextPaint();
+        if (closed) return;
         build();
-      })
-      .catch((error) => {
-        status.textContent = error.message && !/JSON|fetch/i.test(error.message)
+      } catch (error) {
+        if (closed) return; // closed while loading: the fetch was aborted on purpose
+        status.textContent = error.message && !/JSON|fetch|abort/i.test(error.message)
           ? error.message : "The satellite data could not be loaded.";
         status.classList.add("sv-error");
-      });
+        status.setAttribute("role", "alert");
+      }
+    }
 
     // ---- parts filled in by build()
-    let grid, largeBox, largeCanvas, cursorCanvas, readout, chartBox, legendSlot, segButtons, bandSelect, dimSwitch, modelKey;
+    let grid, largeBox, largeCanvas, cursorCanvas, readout, chartBox, legendSlot, segButtons, bandSelect, dimSwitch, modelKey, busy;
 
+    // builds the viewer and draws the first pictures in one go, so that the spinner gives way to the pictures
     function build() {
       const data = state.data;
       status.remove();
@@ -584,9 +638,9 @@
       const modelSwitch = makeSwitch("Model’s view", "Full colour where the model read the stand on this date, faded elsewhere", state.modelView, (v) => {
         state.modelView = v;
         modelKey.style.visibility = v ? "" : "hidden"; // keeps its line, so the pictures do not jump
-        redraw(true);
+        redrawSoon();
       });
-      dimSwitch = makeSwitch("Dim cloudy pixels", "Fade pixels that Sentinel-2 did not class as vegetation or bare ground", state.dim, (v) => { state.dim = v; redraw(true); });
+      dimSwitch = makeSwitch("Dim cloudy pixels", "Fade pixels that Sentinel-2 did not class as vegetation or bare ground", state.dim, (v) => { state.dim = v; redrawSoon(); });
       modelKey = el("div", "sv-key");
       const keyItem = (cls, text) => {
         const item = el("span", "sv-key-item");
@@ -609,8 +663,12 @@
       largeCanvas = el("canvas", "sv-large-canvas sv-picture");
       cursorCanvas = el("canvas", "sv-cursor");
       stack.append(largeCanvas, cursorCanvas);
-      largeBox.appendChild(stack);
+      // shown over the large picture while all pictures are drawn again; it fades in only when that takes a moment
+      busy = spinner("Drawing…", "sv-busy");
+      busy.hidden = true;
+      largeBox.append(stack, busy);
       readout = el("div", "sv-readout");
+      makeReadout();
       chartBox = el("div", "sv-chart");
       side.append(largeBox, legendSlot, readout, chartBox);
       body.append(grid, side);
@@ -642,7 +700,7 @@
       });
 
       largeCanvas.addEventListener("mousemove", onLargeMove);
-      largeCanvas.addEventListener("mouseleave", () => { state.hover = null; drawCursor(); showReadout(); });
+      largeCanvas.addEventListener("mouseleave", onLargeLeave);
 
       // start on the date with the most cells used, nearest to midsummer among equals
       const fromMidsummer = (d) => Math.abs(data.dates[d].doy - 182);
@@ -651,9 +709,10 @@
         if (n > data.usedCells[best] || (n === data.usedCells[best] && fromMidsummer(d) < fromMidsummer(best))) best = d;
       });
       state.selected = best;
-      setDisplay("true");
+      showDisplay("true");
+      drawAll();
       select(best, false);
-      requestAnimationFrame(() => scrollThumb());
+      requestAnimationFrame(() => { if (!closed) scrollThumb(); });
     }
 
     function makeSwitch(label, hover, value, onChange) {
@@ -669,18 +728,40 @@
 
     // ---- display changes
     function setDisplay(display) {
+      showDisplay(display);
+      redrawSoon();
+    }
+
+    // the controls follow the choice at once; the pictures follow in redrawSoon
+    function showDisplay(display) {
       state.display = display;
       segButtons.forEach((b, k) => b.setAttribute("aria-pressed", String(COMPOSITES[k].id === display)));
       const band = display.startsWith("band:") ? +display.slice(5) : null;
       bandSelect.value = band == null ? "" : String(band);
       bandSelect.classList.toggle("sv-active", band != null);
-      bandSelect.title = band == null ? "One band in grey" : `${BANDS[band].code}, ${BANDS[band].res} m`;
-      state.stretch = band == null ? null : bandStretch(state.data, band);
+      setHover(bandSelect, band == null ? "One band in grey" : `${BANDS[band].code}, ${BANDS[band].res} m`);
       dimSwitch.querySelector("input").disabled = display === "scl"; // the classes are the cloud mask itself
       dimSwitch.classList.toggle("sv-disabled", display === "scl");
+    }
+
+    // every picture and the chart for the current display and switches; slow for large stands
+    function drawAll() {
+      const band = state.display.startsWith("band:") ? +state.display.slice(5) : null;
+      state.stretch = band == null ? null : bandStretch(state.data, band);
       buildLegend(); // first, so the large picture is measured with the legend in place
       redraw(true);
       buildChart();
+    }
+
+    // shows the spinner, lets it paint, then draws; a newer change while waiting replaces this one
+    let drawToken = 0;
+    async function redrawSoon() {
+      const token = ++drawToken;
+      busy.hidden = false;
+      await nextPaint();
+      if (closed || token !== drawToken) return;
+      drawAll();
+      busy.hidden = true;
     }
 
     function redraw(sources) {
@@ -718,20 +799,34 @@
       const w = Math.max(1, Math.floor(data.C * unit)), h = Math.max(1, Math.floor(data.R * unit));
       largeGeom = { w, h, unit };
       drawPicture(state, largeCanvas, state.selected, w, h, false);
+      state.hover = pixelAt(pointer); // the picture may have moved or changed size under the pointer
       drawCursor();
       showReadout();
     }
 
-    function onLargeMove(e) {
+    // the pointer's position while it is over the large picture, else null
+    let pointer = null;
+
+    function pixelAt(at) {
+      if (!at) return null;
       const data = state.data;
       const rect = largeCanvas.getBoundingClientRect();
-      const ux = ((e.clientX - rect.left) / rect.width) * data.C, uy = ((e.clientY - rect.top) / rect.height) * data.R;
-      if (ux < 0 || uy < 0 || ux >= data.C || uy >= data.R) { state.hover = null; }
-      else {
-        const x20 = Math.floor(ux), y20 = Math.floor(uy);
-        const x10 = Math.min(data.C10 - 1, Math.floor(ux * 2)), y10 = Math.min(data.R10 - 1, Math.floor(uy * 2));
-        state.hover = { x20, y20, x10, y10 };
-      }
+      const ux = ((at.x - rect.left) / rect.width) * data.C, uy = ((at.y - rect.top) / rect.height) * data.R;
+      if (!(ux >= 0 && uy >= 0 && ux < data.C && uy < data.R)) return null;
+      const x10 = Math.min(data.C10 - 1, Math.floor(ux * 2)), y10 = Math.min(data.R10 - 1, Math.floor(uy * 2));
+      return { x20: Math.floor(ux), y20: Math.floor(uy), x10, y10 };
+    }
+
+    function onLargeMove(e) {
+      pointer = { x: e.clientX, y: e.clientY };
+      state.hover = pixelAt(pointer);
+      drawCursor();
+      showReadout();
+    }
+
+    function onLargeLeave() {
+      pointer = null;
+      state.hover = null;
       drawCursor();
       showReadout();
     }
@@ -758,17 +853,55 @@
       ctx.strokeRect(x, y, size, size);
     }
 
+    // the readout's elements with hover texts are made once and only their numbers change, so that a
+    // hover text shown on one of them is not left behind by an element that was replaced
+    let readoutParts = null;
+    function makeReadout() {
+      const data = state.data;
+      const top = el("div", "sv-readout-top");
+      const date = el("strong", "sv-readout-date");
+      const facts = el("span", "sv-readout-facts");
+      const pair = (label, hover) => {
+        const p = el("span", "sv-index-item");
+        p.title = hover;
+        const value = el("strong");
+        p.append(el("span", "sv-muted", label + " "), value);
+        return { node: p, value };
+      };
+      const ndvi = pair("NDVI", "(NIR - red) / (NIR + red), 10 m");
+      const ndmi = pair("NDMI", "(narrow NIR - SWIR 1) / (narrow NIR + SWIR 1), 20 m");
+      const idx = el("span", "sv-index");
+      idx.append(ndvi.node, ndmi.node);
+      top.append(date, facts, idx);
+      const row = el("div", "sv-bands");
+      const bands = BANDS.map((b, k) => {
+        const item = el("span", "sv-band-value");
+        item.title = `${data.bandNames[k]} (${b.code}, ${b.res} m), reflectance`;
+        const number = el("span", "sv-band-number", "–");
+        item.append(el("span", "sv-band-name", data.bandNames[k]), number);
+        row.appendChild(item);
+        return { item, number };
+      });
+      readout.append(top, row);
+      readoutParts = { date, facts, idx, ndvi: ndvi.value, ndmi: ndmi.value, bands };
+    }
+
     function showReadout() {
       const data = state.data, d = state.selected, hv = state.hover;
-      readout.textContent = "";
-      const top = el("div", "sv-readout-top");
-      top.appendChild(el("strong", "sv-readout-date", data.dates[d].long));
+      const parts = readoutParts;
+      parts.date.textContent = data.dates[d].long;
+      parts.facts.textContent = "";
+      parts.idx.hidden = !hv;
+      parts.bands.forEach(({ item, number }, k) => {
+        const b = BANDS[k];
+        const v = !hv ? 0 : b.res === 10 ? raw(data, k, d, hv.x10, hv.y10) : raw(data, k, d, hv.x20, hv.y20);
+        number.textContent = v ? refl(data, v).toFixed(3) : "–";
+        item.classList.toggle("sv-current", state.display === `band:${k}`);
+      });
       if (!hv) {
         const n = data.N, used = data.usedCells[d];
-        if (n) top.appendChild(el("span", "sv-muted", used ? `${used} of ${n} cells used` : "not used"));
-        top.appendChild(el("span", "sv-muted sv-hint", "Point at the picture to read a pixel"));
-        readout.appendChild(top);
-        readout.appendChild(bandRow(null));
+        if (n) parts.facts.appendChild(el("span", "sv-muted", used ? `${used} of ${n} cells used` : "not used"));
+        parts.facts.appendChild(el("span", "sv-muted sv-hint", "Point at the picture to read a pixel"));
         return;
       }
       const cls = data.scl[(d * data.R + hv.y20) * data.C + hv.x20];
@@ -780,41 +913,13 @@
       const m = data.mask[(d * data.R + hv.y20) * data.C + hv.x20];
       const stateNode = el("span", "sv-key-item sv-pixel-state");
       stateNode.append(el("span", `sv-key-swatch ${["sv-not-read", "sv-read", "sv-skipped"][m]}`), document.createTextNode(STATE_TEXT[m]));
-      top.append(stateNode, clsNode);
+      parts.facts.append(stateNode, clsNode);
       const n = raw(data, 3, d, hv.x10, hv.y10), r = raw(data, 2, d, hv.x10, hv.y10);
       const ndvi = n && r ? (refl(data, n) - refl(data, r)) / (refl(data, n) + refl(data, r)) : null;
       const n8 = raw(data, 7, d, hv.x20, hv.y20), s1 = raw(data, 8, d, hv.x20, hv.y20);
       const ndmi = n8 && s1 ? (refl(data, n8) - refl(data, s1)) / (refl(data, n8) + refl(data, s1)) : null;
-      const idx = el("span", "sv-index");
-      const pair = (label, value, hover) => {
-        const p = el("span", "sv-index-item");
-        p.title = hover;
-        p.append(el("span", "sv-muted", label + " "), el("strong", null, value));
-        return p;
-      };
-      idx.append(pair("NDVI", fmt(ndvi, 2), "(NIR - red) / (NIR + red), 10 m"),
-        pair("NDMI", fmt(ndmi, 2), "(narrow NIR - SWIR 1) / (narrow NIR + SWIR 1), 20 m"));
-      top.appendChild(idx);
-      readout.appendChild(top);
-      readout.appendChild(bandRow(hv));
-    }
-
-    function bandRow(hv) {
-      const data = state.data, d = state.selected;
-      const row = el("div", "sv-bands");
-      BANDS.forEach((b, k) => {
-        const item = el("span", "sv-band-value");
-        item.title = `${data.bandNames[k]} (${b.code}, ${b.res} m), reflectance`;
-        let text = "–";
-        if (hv) {
-          const v = b.res === 10 ? raw(data, k, d, hv.x10, hv.y10) : raw(data, k, d, hv.x20, hv.y20);
-          text = v ? refl(data, v).toFixed(3) : "–";
-        }
-        item.append(el("span", "sv-band-name", data.bandNames[k]), el("span", "sv-band-number", text));
-        if (state.display === `band:${k}`) item.classList.add("sv-current");
-        row.appendChild(item);
-      });
-      return row;
+      parts.ndvi.textContent = fmt(ndvi, 2);
+      parts.ndmi.textContent = fmt(ndmi, 2);
     }
 
     // ---- legend for the chosen display
@@ -826,11 +931,11 @@
         const stops = display === "ndvi" ? NDVI_STOPS : NDMI_STOPS;
         const ticks = display === "ndvi" ? [0.2, 0.4, 0.6, 0.8, 1] : [-0.4, 0, 0.3, 0.6];
         legendSlot.appendChild(gradientLegend(`linear-gradient(to right, ${stops.join(", ")})`, lo, hi, ticks, 1));
-        legendSlot.title = display === "ndvi" ? "NDVI: bare ground and cloud low, dense green leaves high" : "NDMI: dry low, moist leaves high";
+        setHover(legendSlot, display === "ndvi" ? "NDVI: bare ground and cloud low, dense green leaves high" : "NDMI: dry low, moist leaves high");
       } else if (display.startsWith("band:")) {
         const [p2, p98] = state.stretch.map((v) => refl(data, v));
         legendSlot.appendChild(gradientLegend("linear-gradient(to right, #000, #ebebeb)", p2, p98, [p2, p98], 3));
-        legendSlot.title = "Reflectance; the same stretch on every date (2nd to 98th percentile of this band)";
+        setHover(legendSlot, "Reflectance; the same stretch on every date (2nd to 98th percentile of this band)");
       } else if (display === "scl") {
         const present = new Set();
         for (let i = 0; i < data.scl.length; i++) present.add(data.scl[i]);
@@ -845,9 +950,9 @@
           list.appendChild(item);
         });
         legendSlot.appendChild(list);
-        legendSlot.title = "Classes on these pictures; vegetation and bare ground count as clear";
+        setHover(legendSlot, "Classes on these pictures; vegetation and bare ground count as clear");
       } else {
-        legendSlot.title = "";
+        setHover(legendSlot, "");
       }
     }
 

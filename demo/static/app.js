@@ -52,6 +52,9 @@ const BASELINES = {
 const CONFIDENCE_WORDS = { high: "high", medium: "medium", low: "low" };
 // the same colours as --high, --medium, --low in style.css
 const CONFIDENCE_COLOURS = { high: "#0aac23", medium: "#e09a00", low: "#dc3c3d" };
+// a 5 km square's average expected error, as a gradient between the three confidence colours
+const SQUARE_CONFIDENCE_BREAKS = [10, 12.5, 15, 17.5, 20];
+const SQUARE_CONFIDENCE_COLOURS = ["#0aac23", "#6bb516", "#b5ad0a", "#e09a00", "#de6b1f", "#dc3c3d"];
 
 const PROGRESS_WORDS = {
   "waiting in the queue": "waiting for another run",
@@ -130,7 +133,6 @@ const state = {
   panel: loadStored(sessionStorage, PANEL_KEY, PANEL_DEFAULTS),
   selection: null,
   runs: new Map(), // selection key -> run
-  status: {}, // map status lines by layer
   requests: {}, // AbortController by layer
   overview: null,
   photo: false, // a photo base layer: light outlines
@@ -138,6 +140,7 @@ const state = {
   drawnCount: 0,
   justDrew: 0,
   pick: 0, // counts selections and lookups; a lookup that is no longer the latest is dropped
+  lookups: 0, // counts map-click lookups, for their status line
 };
 
 // ---------------------------------------------------------------- small helpers
@@ -176,6 +179,8 @@ async function getJSON(url, options) {
   } catch (error) {
     body = null;
   }
+  // aborted while the body was read: an abort, not an empty answer
+  if (options && options.signal) options.signal.throwIfAborted();
   if (!response.ok) {
     const failure = new Error(body && body.error ? body.error : `the server answered HTTP ${response.status}`);
     failure.status = response.status;
@@ -227,12 +232,20 @@ function hint(text, title, extra) {
 // one small tooltip for the whole page (the viewer included): the text of an element's title,
 // shown after a short delay on hover or keyboard focus; the title moves to data-tip so that the
 // browser's own, slower tooltip does not follow. Leaflet's map tooltips are separate.
+// While a tip is pending or shown, a light timer checks that it still belongs on screen: its element
+// is in the page, visible, and under the pointer (or focused, for a keyboard tip); otherwise it goes.
 const TIP_DELAY_MS = 150;
+const TIP_CHECK_MS = 120;
+const TIP_TOUCH_MS = 3000;
 const tip = el("div", { class: "page-tip", role: "tooltip", hidden: true });
 document.body.append(tip);
-let tipTarget = null;
-let tipTimer = null;
-let tipDismissed = null; // closed by a click, Escape or scroll: stays closed until the pointer leaves the element
+let tipTarget = null; // the element whose text is pending or shown
+let tipMode = null; // how it was asked for: "pointer", "focus" or "touch"
+let tipTimer = null; // the delay before showing; for a touch tip, its time on screen
+let tipCheck = null;
+let tipDismissed = null; // closed by a click, Escape, wheel or scroll: stays closed until the pointer leaves the element
+let tapHadTip = null; // a second tap on the same element closes its tip
+const lastPointer = { x: -1, y: -1, type: "mouse" };
 
 function tipSource(node) {
   // the nearest element with a hover text, or null
@@ -255,19 +268,55 @@ function tipSource(node) {
   return found;
 }
 
-function scheduleTip(target) {
+function scheduleTip(target, mode) {
+  if (target !== tipDismissed || mode === "touch") tipDismissed = null; // the pointer has left the dismissed element
   if (target === tipTarget || target === tipDismissed) return;
   hideTip();
-  tipDismissed = null;
   if (!target) return;
   tipTarget = target;
-  tipTimer = setTimeout(showTip, TIP_DELAY_MS);
+  tipMode = mode;
+  tipTimer = setTimeout(showTip, mode === "touch" ? 0 : TIP_DELAY_MS);
+  tipCheck = setInterval(checkTip, TIP_CHECK_MS);
+}
+
+function tipBelongs() {
+  // the element is in the page, has a text and is the topmost thing at the pointer
+  // (a keyboard or touch tip: at the element's own centre, and a keyboard tip's element still has focus)
+  if (!tipTarget || !tipTarget.isConnected || !tipTarget.dataset.tip) return false;
+  if (tipMode === "focus" && !tipTarget.contains(document.activeElement)) return false;
+  let { x, y } = lastPointer;
+  if (tipMode !== "pointer") {
+    const r = tipTarget.getBoundingClientRect();
+    x = r.left + r.width / 2;
+    y = r.top + r.height / 2;
+  }
+  const top = document.elementFromPoint(x, y);
+  return Boolean(top && tipTarget.contains(top));
+}
+
+function checkTip() {
+  if (tipTarget && tipTarget.hasAttribute("title")) tipSource(tipTarget); // a title set again meanwhile
+  if (!tipBelongs()) {
+    hideTip();
+    return;
+  }
+  if (tip.hidden) return;
+  if (tip.textContent !== tipTarget.dataset.tip) tip.textContent = tipTarget.dataset.tip;
+  placeTip(); // follows the element when the layout moves it
 }
 
 function showTip() {
-  if (!tipTarget || !tipTarget.isConnected) return;
+  if (!tipBelongs()) {
+    hideTip();
+    return;
+  }
   tip.textContent = tipTarget.dataset.tip;
   tip.hidden = false;
+  placeTip();
+  if (tipMode === "touch") tipTimer = setTimeout(hideTip, TIP_TOUCH_MS);
+}
+
+function placeTip() {
   // above the element, or below when there is no room; always inside the window
   const r = tipTarget.getBoundingClientRect();
   const w = tip.offsetWidth;
@@ -282,7 +331,9 @@ function showTip() {
 
 function hideTip() {
   clearTimeout(tipTimer);
+  clearInterval(tipCheck);
   tipTarget = null;
+  tipMode = null;
   tip.hidden = true;
 }
 
@@ -291,16 +342,53 @@ function dismissTip() {
   hideTip();
 }
 
-document.addEventListener("pointerover", (event) => scheduleTip(tipSource(event.target)));
+function onPointerMove(event) {
+  // mouse and pen hover; touch has its own path below
+  if (event.pointerType === "touch") return;
+  lastPointer.x = event.clientX;
+  lastPointer.y = event.clientY;
+  if (event.buttons) {
+    if (tipMode === "pointer") hideTip(); // dragging or selecting: no tips
+    return;
+  }
+  scheduleTip(tipSource(event.target), "pointer");
+}
+// pointermove too, so that an element that replaced the one under a still pointer gets its tip on the next move
+document.addEventListener("pointerover", onPointerMove, true);
+document.addEventListener("pointermove", onPointerMove, { capture: true, passive: true });
 document.addEventListener("pointerout", (event) => {
-  if (!event.relatedTarget) scheduleTip(null); // the pointer left the window
-});
+  if (!event.relatedTarget && tipMode === "pointer") hideTip(); // the pointer left the window
+}, true);
+document.addEventListener("pointerdown", (event) => {
+  lastPointer.type = event.pointerType;
+  if (event.pointerType === "touch") {
+    tapHadTip = tipTarget;
+    hideTip();
+  } else {
+    dismissTip();
+  }
+}, true);
+document.addEventListener("pointerup", (event) => {
+  // a tap shows the text of a hint for a few seconds; a tap on a control just acts
+  if (event.pointerType !== "touch") return;
+  const target = tipSource(event.target);
+  if (target && target !== tapHadTip && !target.closest("button, a, input, select, textarea, label, summary")) scheduleTip(target, "touch");
+}, true);
+document.addEventListener("pointercancel", hideTip, true);
 document.addEventListener("focusin", (event) => {
-  if (event.target instanceof Element && event.target.matches(":focus-visible")) scheduleTip(tipSource(event.target));
+  if (event.target instanceof Element && event.target.matches(":focus-visible")) scheduleTip(tipSource(event.target), "focus");
 });
-document.addEventListener("focusout", hideTip);
-document.addEventListener("pointerdown", dismissTip, true);
-document.addEventListener("scroll", dismissTip, true);
+document.addEventListener("focusout", () => {
+  if (tipMode === "focus") hideTip();
+});
+document.addEventListener("wheel", dismissTip, { capture: true, passive: true });
+document.addEventListener("scroll", () => {
+  // the content moved under the pointer; a keyboard tip follows its element or goes when it scrolls out of sight
+  if (tipMode === "pointer") dismissTip();
+  else if (tipTarget) checkTip();
+}, true);
+window.addEventListener("blur", hideTip);
+document.addEventListener("visibilitychange", hideTip);
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape") dismissTip();
 }, true); // on the window, before the viewer's own Escape handler stops the event
@@ -361,6 +449,22 @@ aerialTiles.on("tileload", (event) => {
 });
 const aerialPhoto = L.layerGroup([satelliteLayer(), aerialTiles]);
 
+// a thin line along the map's top edge while base-map tiles load (it shows only when loading takes a moment)
+const tileBar = el("div", { class: "tile-progress", "aria-hidden": "true" });
+map.getContainer().append(tileBar);
+const tilesLoading = new Set();
+for (const layer of [baseMap, satellite, ...aerialPhoto.getLayers()]) {
+  layer.on("loading", () => {
+    tilesLoading.add(layer);
+    tileBar.classList.add("on");
+  });
+  // a layer switched off while loading never says "load"
+  layer.on("load remove", () => {
+    tilesLoading.delete(layer);
+    tileBar.classList.toggle("on", tilesLoading.size > 0);
+  });
+}
+
 L.control
   .layers(
     {
@@ -385,6 +489,7 @@ L.control.scale({ imperial: false, position: "bottomright" }).addTo(map);
 
 let overviewLayer = null;
 let scoredLayer = null;
+let scoredIds = new Set(); // the stands drawn in scoredLayer
 let registerLayer = null;
 let cellsLayer = null;
 const selectionLayer = L.layerGroup().addTo(map);
@@ -427,8 +532,39 @@ map.on("zoomend", () => {
   if (scoredLayer && state.view.colour === "main") scoredLayer.setStyle(scoredStyle);
 });
 
+// Leaflet's own hover tips on squares and stands: a layer's tip closes when the layer is removed, but
+// not when the map moves under a still pointer, and Leaflet opens the tips of layers crossed during a
+// drag once the drag ends, wherever the pointer is by then
+function closeMapTips(keepUnderPointer) {
+  const under = keepUnderPointer && lastPointer.type !== "touch" ? document.elementFromPoint(lastPointer.x, lastPointer.y) : null;
+  map.eachLayer((layer) => {
+    if (!layer.getTooltip || !layer.getTooltip() || !layer.isTooltipOpen()) return;
+    if (under && layer.getElement && layer.getElement() === under) return;
+    layer.closeTooltip();
+  });
+}
+
+function refreshMapTips() {
+  // an open tip takes the text of the new colouring
+  map.eachLayer((layer) => {
+    if (layer.getTooltip && layer.getTooltip() && layer.isTooltipOpen()) layer.getTooltip().update();
+  });
+}
+
+map.on("zoomstart movestart", () => closeMapTips(false));
+map.on("tooltipopen", (event) => {
+  // a tapped stand's tip goes by itself, since no pointer leaves it
+  if (lastPointer.type === "touch") setTimeout(() => event.tooltip.close(), TIP_TOUCH_MS);
+});
+document.addEventListener("pointerdown", (event) => {
+  if (event.pointerType === "touch") closeMapTips(false);
+}, true);
+window.addEventListener("blur", () => closeMapTips(false));
+document.addEventListener("visibilitychange", () => closeMapTips(false));
+
 let refreshTimer = null;
 map.on("moveend", () => {
+  setTimeout(() => closeMapTips(true)); // after Leaflet's own moveend handlers
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(refreshLayers, 250);
 });
@@ -449,12 +585,34 @@ function refreshLayers() {
   renderLegend();
 }
 
-function setStatus(layer, text, isError = false) {
-  if (text) state.status[layer] = { text, isError };
-  else delete state.status[layer];
+function spinner() {
+  return el("span", { class: "spinner", "aria-hidden": "true" });
+}
+
+function setStatus(layer, text, kind = "") {
+  // one line per layer in the map's status pill; kind "busy" adds a spinner, "error" makes it red.
+  // the line is updated in place, so that a busy line does not blink when another line changes
   const box = document.getElementById("map-status");
-  const lines = Object.values(state.status);
-  box.replaceChildren(...lines.map((s) => el("span", { class: s.isError ? "error" : null }, s.text)));
+  let line = [...box.children].find((node) => node.dataset.layer === layer);
+  if (!text) {
+    if (line) line.remove();
+    return;
+  }
+  if (!line) {
+    line = el("span", { "data-layer": layer });
+    box.append(line);
+  }
+  line.className = `status-line ${kind}`;
+  line.replaceChildren(...(kind === "busy" ? [spinner(), text] : [text]));
+}
+
+function flashStatus(layer, text, kind = "") {
+  // a short note that goes by itself, unless something else took its line meanwhile
+  setStatus(layer, text, kind);
+  setTimeout(() => {
+    const line = [...document.getElementById("map-status").children].find((node) => node.dataset.layer === layer);
+    if (line && line.textContent === text) setStatus(layer, null);
+  }, 2500);
 }
 
 function startRequest(layer) {
@@ -465,23 +623,29 @@ function startRequest(layer) {
 
 // ---------------------------------------------------------------- 5 km squares
 
+let overviewRequest = null; // one request for the squares, shared by the calls that wait for it
+
 async function showOverview() {
   if (!state.overview) {
+    setStatus("overview", "Loading squares…", "busy");
+    let failed = false;
     try {
-      state.overview = await getJSON("/api/overview?set=test", { signal: startRequest("overview") });
+      overviewRequest = overviewRequest || getJSON("/api/overview?set=test");
+      state.overview = await overviewRequest;
     } catch (error) {
-      if (error.name !== "AbortError") setStatus("overview", "The map squares could not be loaded.", true);
-      return;
+      failed = true; // the next move tries again
     }
+    overviewRequest = null;
+    const wanted = map.getZoom() < ZOOM_SCORED && state.view.squares;
+    setStatus("overview", failed && wanted ? "The map squares could not be loaded." : null, "error");
+    if (failed) return;
   }
   if (map.getZoom() >= ZOOM_SCORED || !state.view.squares || overviewLayer) return;
-  setStatus("overview", null);
   overviewLayer = L.geoJSON(state.overview, {
     pane: "overviewPane",
-    style: (feature) => ({ fillColor: errorColour(feature.properties.error_pp), fillOpacity: 0.78, color: "#ffffff", weight: 0.6 }),
+    style: squareStyle,
     onEachFeature: (feature, layer) => {
-      const p = feature.properties;
-      layer.bindTooltip(`Average error ${pp(p.error_pp)} on ${count(p.stands)} test stands`, { sticky: true, className: "map-tip" });
+      layer.bindTooltip(() => squareTip(feature.properties), { sticky: true, className: "map-tip" });
       layer.on("click", (event) => {
         if (map.pm.globalDrawModeEnabled()) return; // the click belongs to the drawing tool
         L.DomEvent.stopPropagation(event);
@@ -491,9 +655,31 @@ async function showOverview() {
   }).addTo(map);
 }
 
+// the squares follow the colour choice: average error, average confidence or the most common main species
+function squareStyle(feature) {
+  const p = feature.properties;
+  let fillColor = errorColour(p.error_pp);
+  if (state.view.colour === "confidence") {
+    let k = 0;
+    while (k < SQUARE_CONFIDENCE_BREAKS.length && p.expected_error_pp >= SQUARE_CONFIDENCE_BREAKS[k]) k += 1;
+    fillColor = SQUARE_CONFIDENCE_COLOURS[k];
+  } else if (state.view.colour === "main") {
+    fillColor = MAIN_COLOURS[p.main_species] || MAIN_REST;
+  }
+  return { fillColor, fillOpacity: 0.78, color: "#ffffff", weight: 0.6 };
+}
+
+function squareTip(p) {
+  const stands = `${count(p.stands)} test stands`;
+  if (state.view.colour === "confidence") return `Average expected error ${pp(p.expected_error_pp)} on ${stands}`;
+  if (state.view.colour === "main") return `Mostly ${p.main_species ? speciesName(p.main_species) : "mixed"}, ${stands}`;
+  return `Average error ${pp(p.error_pp)} on ${stands}`;
+}
+
 function hideOverview() {
   if (overviewLayer) map.removeLayer(overviewLayer);
   overviewLayer = null;
+  setStatus("overview", null); // a request still on its way finishes quietly and is kept
 }
 
 // ---------------------------------------------------------------- scored stands
@@ -509,22 +695,24 @@ async function loadScored() {
     clearScored();
     return;
   }
-  setStatus("scored", "Loading…");
+  setStatus("scored", "Loading stands…", "busy");
   let data;
   try {
     const url = `/api/scored?bbox=${bboxParam()}&sets=${sets.join(",")}&limit=${SCORED_LIMIT}`;
     data = await getJSON(url, { signal: startRequest("scored") });
   } catch (error) {
-    if (error.name === "AbortError") return;
-    setStatus("scored", "The stands could not be loaded.", true);
+    if (error.name === "AbortError") return; // a newer request, or clearScored, owns the status line
+    setStatus("scored", "The stands could not be loaded.", "error");
     return;
   }
+  setStatus("scored", null);
   if (map.getZoom() < ZOOM_SCORED) return;
 
   // a stand in two shown sets comes twice; draw it once
   const byId = new Map();
   for (const feature of data.features) if (!byId.has(feature.properties.stand_id)) byId.set(feature.properties.stand_id, feature);
   clearScored();
+  scoredIds = new Set([...byId.keys()].map(Number));
   scoredLayer = L.geoJSON({ type: "FeatureCollection", features: [...byId.values()] }, {
     pane: "scoredPane",
     style: scoredStyle,
@@ -582,18 +770,20 @@ function clearScored() {
   if (state.requests.scored) state.requests.scored.abort();
   if (scoredLayer) map.removeLayer(scoredLayer);
   scoredLayer = null;
+  scoredIds = new Set();
   setStatus("scored", null);
 }
 
 // ---------------------------------------------------------------- register boundaries
 
 async function loadRegister() {
+  setStatus("register", "Loading stand boundaries…", "busy");
   let data;
   try {
     data = await getJSON(`/api/register?bbox=${bboxParam()}`, { signal: startRequest("register") });
   } catch (error) {
-    if (error.name === "AbortError") return;
-    if (!(error.body && error.body.too_large)) setStatus("register", "The forest register did not answer.", true);
+    if (error.name === "AbortError") return; // a newer request, or clearRegister, owns the status line
+    setStatus("register", error.body && error.body.too_large ? null : "The forest register did not answer.", "error");
     return;
   }
   setStatus("register", null);
@@ -641,10 +831,22 @@ function renderLegend() {
   const view = state.view;
   let body = [];
   if (zoom < ZOOM_SCORED) {
-    if (view.squares) body = ramp("Average error", "Average error of the test stands in each 5 km square, in percentage points");
-    // the squares always show the error; the chosen colouring starts with the stands
-    const words = { main: "main species", confidence: "confidence" };
-    if (view.squares && words[view.colour]) body.push(el("div", { class: "legend-note" }, `Zoom in for stands by ${words[view.colour]}`));
+    if (view.squares && view.colour === "confidence") {
+      const breaks = SQUARE_CONFIDENCE_BREAKS;
+      body = [
+        el("div", { class: "legend-title", title: `How sure the model is on average in each 5 km square: its own estimate of its error, from below ${breaks[0]} pp (high) to above ${breaks[breaks.length - 1]} pp (low)` }, "Average confidence"),
+        el("div", { class: "ramp", "aria-hidden": "true" }, SQUARE_CONFIDENCE_COLOURS.map((c) => el("span", { style: `background:${c}` }))),
+        el("div", { class: "ramp-labels" }, el("span", {}, "high"), el("span", {}, "low")),
+      ];
+    } else if (view.squares && view.colour === "main") {
+      body = [
+        el("div", { class: "legend-title", title: "The main species of most test stands in each 5 km square, by the forest register" }, "Most common main species"),
+        ...["MA", "KS", "KU"].map((code) => el("div", { class: "legend-row" }, el("span", { class: "swatch", style: `background:${MAIN_COLOURS[code]}` }), speciesName(code))),
+        el("div", { class: "legend-row" }, el("span", { class: "swatch", style: `background:${MAIN_REST}` }), "other"),
+      ];
+    } else if (view.squares) {
+      body = ramp("Average error", "Average error of the test stands in each 5 km square, in percentage points");
+    }
   } else if (shownSets().length && view.colour === "confidence") {
     const c = state.meta.confidence;
     const errors = Object.fromEntries(c.test.map((g) => [g.level, g.error_pp]));
@@ -686,6 +888,20 @@ function renderLegend() {
 
 // ---------------------------------------------------------------- header
 
+// a button with a spinner while its request runs; the count makes only the latest request end it
+const busyCounts = new Map();
+function startBusy(button) {
+  const n = (busyCounts.get(button) || 0) + 1;
+  busyCounts.set(button, n);
+  button.classList.add("busy");
+  button.setAttribute("aria-busy", "true");
+  return () => {
+    if (busyCounts.get(button) !== n) return;
+    button.classList.remove("busy");
+    button.removeAttribute("aria-busy");
+  };
+}
+
 document.getElementById("finder").addEventListener("submit", async (event) => {
   event.preventDefault();
   const message = document.getElementById("find-message");
@@ -694,17 +910,19 @@ document.getElementById("finder").addEventListener("submit", async (event) => {
     message.textContent = "A stand id is a number.";
     return;
   }
-  message.textContent = "Looking…";
+  message.textContent = "";
   const token = ++state.pick;
+  const done = startBusy(event.target.querySelector("button[type=submit]"));
   try {
     const found = await getJSON(`/api/find?id=${text}`);
-    message.textContent = "";
     if (token !== state.pick) return; // something else was picked meanwhile
-    selectStand(found.stand_id); // first, so that the panel is open when the map is fitted
+    selectStand(found.stand_id, undefined, found.source === "scored"); // first, so that the panel is open when the map is fitted
     const [w, s, e, n] = found.bbox;
     map.fitBounds([[s, w], [n, e]], { maxZoom: 16, padding: [40, 40] });
   } catch (error) {
-    message.textContent = error.status === 404 ? `No stand ${text}.` : "The search did not work.";
+    if (token === state.pick) message.textContent = error.status === 404 ? `No stand ${text}.` : "The search did not work.";
+  } finally {
+    done();
   }
 });
 
@@ -712,15 +930,19 @@ document.getElementById("find-id").addEventListener("input", () => {
   document.getElementById("find-message").textContent = "";
 });
 
-document.getElementById("random-test").addEventListener("click", async () => {
+document.getElementById("random-test").addEventListener("click", async (event) => {
   const token = ++state.pick;
+  document.getElementById("find-message").textContent = "";
+  const done = startBusy(event.currentTarget);
   try {
     const found = await getJSON("/api/scored/random?set=test&min_cells=10");
     if (token !== state.pick) return;
-    selectStand(found.stand_id);
+    selectStand(found.stand_id, undefined, true);
     map.flyTo([found.lat, found.lon], 16, { duration: 1.2 });
   } catch (error) {
-    document.getElementById("find-message").textContent = "No random stand.";
+    if (token === state.pick) document.getElementById("find-message").textContent = "No random stand.";
+  } finally {
+    done();
   }
 });
 
@@ -830,6 +1052,8 @@ function resetView() {
   saveView();
   renderViewOptions();
   if (scoredLayer) scoredLayer.setStyle(scoredStyle);
+  if (overviewLayer) overviewLayer.setStyle(squareStyle);
+  refreshMapTips();
   refreshLayers();
   showCells();
 }
@@ -838,6 +1062,8 @@ function applyView(key) {
   // each switch takes effect at once
   if (key === "colour") {
     if (scoredLayer) scoredLayer.setStyle(scoredStyle);
+    if (overviewLayer) overviewLayer.setStyle(squareStyle);
+    refreshMapTips();
     renderLegend();
   } else if (key === "legend") {
     renderLegend();
@@ -873,17 +1099,23 @@ document.getElementById("panel-toggle").addEventListener("click", () => setPanel
 
 async function selectAtPoint(lat, lon) {
   const token = ++state.pick;
+  const lookup = ++state.lookups; // only a newer lookup takes over the status line
+  setStatus("lookup", "Looking for a stand here…", "busy");
   try {
     const record = await getJSON(`/api/register/stand?lon=${lon.toFixed(6)}&lat=${lat.toFixed(6)}`);
+    if (lookup === state.lookups) setStatus("lookup", null);
     if (token !== state.pick) return; // a newer click or pick came meanwhile
     selectStand(record.properties.id, record);
   } catch (error) {
-    // no stand there, or the register did not answer: the click just does nothing
+    if (lookup !== state.lookups) return;
+    if (token !== state.pick) setStatus("lookup", null);
+    else flashStatus("lookup", error.status === 404 ? "No stand here." : "The lookup did not work.", error.status === 404 ? "" : "error");
   }
 }
 
-function selectStand(id, registerRecord) {
-  // a stand: its stored result (when scored) and its register record load side by side
+function selectStand(id, registerRecord, expectChart) {
+  // a stand: its stored result (when scored) and its register record load side by side.
+  // expectChart: the stand is known to have a stored result, so its chart's place is kept while it loads
   id = Number(id);
   state.pick += 1;
   document.getElementById("find-id").value = String(id);
@@ -897,6 +1129,8 @@ function selectStand(id, registerRecord) {
     scored: undefined, // undefined while loading, null when not scored
     register: registerRecord, // undefined while loading, null when not in the register
     registerFailed: false,
+    scoredFailed: false,
+    expectChart: Boolean(expectChart) || scoredIds.has(id),
   };
   state.selection = selection;
   renderPanel();
@@ -904,11 +1138,20 @@ function selectStand(id, registerRecord) {
   drawSelection();
   showCells();
 
-  getJSON(`/api/scored/${id}`)
-    .then((record) => (selection.scored = record))
-    .catch(() => (selection.scored = null))
-    .finally(() => afterLoad(selection));
+  loadScoredRecord(selection);
   if (registerRecord === undefined) loadRegisterRecord(selection);
+}
+
+function loadScoredRecord(selection) {
+  selection.scored = undefined;
+  selection.scoredFailed = false;
+  getJSON(`/api/scored/${selection.id}`)
+    .then((record) => (selection.scored = record))
+    .catch((error) => {
+      selection.scored = null;
+      selection.scoredFailed = error.status !== 404; // the server did not answer: worth a retry
+    })
+    .finally(() => afterLoad(selection));
 }
 
 function loadRegisterRecord(selection) {
@@ -1001,12 +1244,14 @@ function standPanel(s) {
   const parts = [head];
 
   if (!loading && !record && !register) {
-    parts.push(el("p", { class: "muted" }, s.registerFailed ? "The forest register did not answer. " : "No stand with this id.", s.registerFailed ? retryButton(s) : null));
+    const failed = s.registerFailed || s.scoredFailed;
+    const text = s.registerFailed ? "The forest register did not answer. " : s.scoredFailed ? "The server did not answer. " : "No stand with this id.";
+    parts.push(el("p", { class: "muted" }, text, failed ? retryButton(s) : null));
     return parts;
   }
   parts.push(standFacts(s));
-  if (loading) parts.push(el("p", { class: "muted loading" }, "Loading…"));
   if (s.registerFailed && record) parts.push(el("p", { class: "muted" }, "The forest register did not answer. ", retryButton(s)));
+  if (s.scoredFailed && register) parts.push(el("p", { class: "muted" }, "The stored result did not load. ", retryButton(s)));
 
   // the composition: the stored result at once, a live run replaces it
   const done = run && run.status === "done" ? run.result : null;
@@ -1025,12 +1270,17 @@ function standPanel(s) {
     const errorPp = done ? done.error_pp : record ? record.error_pp : null;
     const expected = done ? done.expected_error_pp : record.expected_error_pp;
     const confidence = done ? done.confidence : record.confidence;
-    parts.push(el("section", { class: "block" }, compositionChart(series, Boolean(record)), keyFigures(errorPp, confidence, expected, baselines ? record : null)));
+    const peers = done ? done.peers : record ? record.peers : null;
+    parts.push(el("section", { class: "block" }, compositionChart(series, Boolean(record)), keyFigures(errorPp, confidence, expected, baselines ? record : null, peers)));
+  } else if (record === undefined) {
+    // the stored result is on its way: its place, with a spinner (a chart's height when one is known to come)
+    parts.push(el("section", { class: `block waiting${s.expectChart ? " chart-size" : ""}`, "aria-busy": "true" }, spinner()));
   }
 
   parts.push(runBlock(s, run));
   if (done) parts.push(...afterRun(s, run));
   if (register && register.elements) parts.push(registerDetails(register));
+  if (register === undefined) parts.push(el("div", { class: "block fold waiting-line", "aria-busy": "true" }, "Register details", spinner()));
   parts.push(technicalDetails(record, done));
   return parts;
 }
@@ -1051,7 +1301,13 @@ function fold(key, summary, extraClass, ...content) {
 }
 
 function retryButton(s) {
-  return el("button", { type: "button", class: "link", onclick: () => { loadRegisterRecord(s); renderPanel(); } }, "Try again");
+  // loads again whatever failed: the register record, the stored result or both
+  const retry = () => {
+    if (s.registerFailed) loadRegisterRecord(s);
+    if (s.scoredFailed) loadScoredRecord(s);
+    renderPanel();
+  };
+  return el("button", { type: "button", class: "link", onclick: retry }, "Try again");
 }
 
 function badge(role) {
@@ -1072,22 +1328,31 @@ function standFacts(s) {
   const p = register ? register.properties : {};
   const rows = [];
   const add = (term, value) => rows.push(el("dt", {}, term), el("dd", {}, value));
+  // a row whose value is still on its way keeps its place with a quiet grey bar
+  const waiting = (term) => add(term, el("span", { class: "skeleton", "aria-label": "loading" }));
+  const bothLoading = record === undefined && register === undefined;
 
   const area = record ? record.area_ha : register ? register.area_ha : null;
   if (area !== null && area !== undefined) add("Area", `${area.toFixed(2)} ha`);
+  else if (bothLoading) waiting("Area");
 
   const stage = register && register.stage ? register.stage.code : record ? record.stage : null;
   if (stage && STAGES[stage]) {
     const [word, estonian] = STAGES[stage];
     add("Stage", hint(word, estonian ? `${stage}, ${estonian}` : stage));
+  } else if (register === undefined) {
+    waiting("Stage");
   }
   const age = p.keskm_vanus !== null && p.keskm_vanus !== undefined ? p.keskm_vanus : firstLayerMean(register, "vanus");
   if (age !== null) add("Age", `${Math.round(age)} years`);
+  else if (register === undefined) waiting("Age");
   const height = firstLayerMean(register, "korgus");
   if (height !== null) add("Height", `${height.toFixed(1)} m`);
+  else if (register === undefined) waiting("Height");
 
   const inventoried = record ? record.inventory_date : p.invent_kp;
   if (inventoried) add("Inventoried", hint(String(inventoried).slice(0, 4), `Inventoried ${formatDate(inventoried)}`));
+  else if (bothLoading) waiting("Inventoried");
 
   const scope = record && record.in_scope !== undefined ? record : register;
   if (scope && scope.in_scope !== undefined) {
@@ -1096,8 +1361,11 @@ function standFacts(s) {
       ? "A forest stand of the kind the model was trained on: 0.25 ha or more, pole stage or older, inventoried 2022 to 2025"
       : sentence(reasons.join("; "));
     add("In scope", hint(scope.in_scope ? "yes" : "no", title));
+  } else if (bothLoading) {
+    waiting("In scope");
   }
   if (record && record.county) add("County", record.county);
+  else if (record === undefined && s.expectChart) waiting("County");
   return el("dl", { class: "facts" }, rows);
 }
 
@@ -1202,10 +1470,16 @@ function confidenceTitle(level, expected) {
   return `Expected error about ${pp(expected)}. Test stands with ${level} confidence were off by ${pp(group.error_pp)} on average.`;
 }
 
-function keyFigures(errorPp, confidence, expected, record) {
+function keyFigures(errorPp, confidence, expected, record, peers) {
   const items = [];
   if (errorPp !== null && errorPp !== undefined) {
-    items.push(el("span", {}, "Error ", hint(pp(errorPp), `The model put ${errorPp.toFixed(1)} % of the stand's composition on the wrong species, compared with the forest register.`, "strong")));
+    let text = `The model put ${errorPp.toFixed(1)} % of the stand's composition on the wrong species, compared with the forest register.`;
+    if (peers) {
+      // a stand of many species is harder than a pure one, so the comparison is with stands like it
+      const kind = peers.or_more ? `${peers.species} or more species` : peers.species === 1 ? "one species" : `${peers.species} species`;
+      text += ` Better than ${peers.better_than_percent} % of the ${count(peers.stands)} test stands with ${kind}.`;
+    }
+    items.push(el("span", {}, "Error ", hint(pp(errorPp), text, "strong")));
   }
   if (confidence) {
     items.push(
@@ -1244,8 +1518,9 @@ function progressContent(run) {
       fraction = p.done / p.total;
     }
   }
+  // the spinner shows activity at once, also while the bar still stands at zero
   return [
-    el("p", { class: "progress-text" }, sentence(text).replace(/\.$/, "…")),
+    el("p", { class: "progress-text" }, spinner(), sentence(text).replace(/\.$/, "…")),
     el("div", { class: `progress-bar${fraction === null ? " indeterminate" : ""}` }, el("span", { style: fraction === null ? "" : `width:${(100 * fraction).toFixed(1)}%` })),
   ];
 }
@@ -1447,12 +1722,14 @@ function showCells() {
 async function start() {
   renderViewOptions();
   renderLegend();
+  setStatus("meta", "Starting…", "busy");
   try {
     state.meta = await getJSON("/api/meta");
   } catch (error) {
-    setStatus("meta", "The demo server did not answer. Start it and reload the page.", true);
+    setStatus("meta", "The demo server did not answer. Start it and reload the page.", "error");
     return;
   }
+  setStatus("meta", null);
   state.species = state.meta.species;
   renderAbout();
   refreshLayers();
