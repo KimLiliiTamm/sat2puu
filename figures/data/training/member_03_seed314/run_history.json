@@ -1,0 +1,108 @@
+[
+  {
+    "technical_only": false,
+    "code_version": "e9acf575657ebc22bef3184a8d923d7a5d50426b main (pulled from GitHub)",
+    "host": "pegasus",
+    "slurm_job_id": "4206123",
+    "python": "3.12.16",
+    "torch": "2.14.0+cu130",
+    "torch_cuda": "13.0",
+    "device": "cuda",
+    "gpu": "NVIDIA A100-PCIE-40GB",
+    "data": {
+      "tiles": [
+        "34VEK",
+        "34VEL",
+        "34VFK",
+        "34VFL",
+        "35VLE",
+        "35VLF",
+        "35VLG",
+        "35VMD",
+        "35VME",
+        "35VMF",
+        "35VMG",
+        "35VND",
+        "35VNE",
+        "35VNF"
+      ],
+      "sources": {
+        "roster": "/gpfs/helios/projects/sat2puu/users/miamelan/prepared/national_release_vB6GKJlB/package/provenance/training_roster.parquet",
+        "roster_sha256": "427bab83e8218943f87b4772d82def95fe0df35ebfcdd15abb81ef1e3442769b",
+        "paths": "from roster columns x_path/mask_path/dates_path"
+      },
+      "selection": {
+        "roster_rows": 481050,
+        "roles_in_roster": "assigned",
+        "eligible_column": "eligible",
+        "role_calibration_or_test_never_loaded": 76703,
+        "role_unassigned_never_loaded": 97450,
+        "not_eligible": 221,
+        "fit_validation_blocked": 0,
+        "target_status_missing_quarantined_or_out_of_scope": 0,
+        "stage_not_allowed": 0,
+        "invalid_shares": 0,
+        "selected_before_optical_check": 306676,
+        "cell_coverage_sha256": "982ec8cf79751af0216af6d1f102595fb2c2d53ac8672301836deaa726c2d60e",
+        "cell_coverage_mean": 0.9017,
+        "load_seconds": 27.9,
+        "no_valid_observation": 0,
+        "fit_left_out": 8494,
+        "fit_exclude_ids_sha256": "561ae2b6c69d74ed9de6fe4bab094056d0a16f228576421d3f1a5c004e78509d",
+        "fit_stands": 259847,
+        "validation_stands": 38335
+      },
+      "cache": "/gpfs/helios/projects/sat2puu/runs/cache/d98602b5d93b8002",
+      "fit_stand_ids_sha256": "93de3b5a6540994ca467fd236bdc3ce864b1458da8e483234a46164978c33fe6",
+      "validation_stand_ids_sha256": "b969d9dc3e1a0f599163033d97557cdb5535f3ba675c497a8627c458ba8c2288",
+      "shard_folder_checksums_json_sha256": {}
+    },
+    "model": {
+      "arm": "optical_mean",
+      "hidden": 384,
+      "coverage_cell_scale": "log(50)",
+      "cell_inside": "coverage",
+      "compact_inputs": true,
+      "extra_layers": [
+        1,
+        1,
+        1
+      ],
+      "one_date_per_window": false,
+      "stop_on_average": true,
+      "parameters": {
+        "all": 1049488,
+        "supervised": 1049488,
+        "reconstruction_decoder": 0,
+        "hidden": 384
+      }
+    },
+    "started": "2026-12-02T12:19:58+00:00",
+    "recipe_checked_against_archive": [
+      "class balance: tie-split fit-set dominant counts, sqrt(median/count) clipped 0.5-3, then scaled so the per-stand weight has mean 1 over the fit stands",
+      "half-L1 in the objective is a fraction (0-1)",
+      "patience 8 with epoch cap 80 (archive: 20 and 128 at about 240 steps per epoch)",
+      "scaled inputs clipped to +-8",
+      "strict_mixed_false_pure_rate is the old tables' metric; false_pure_rate_mixed is a purity-head diagnostic and not comparable"
+    ],
+    "differs_from_archived_recipe": [
+      "inputs stored as float16 in the training cache",
+      "batches bucketed by cell count in chunks of 50",
+      "averaged weights: growing-window average, decay capped at 0.9998",
+      "stops on the averaged weights and keeps their best epoch",
+      "hidden width 384",
+      "extra hidden layers 1,1,1 (observation, cell, stand)",
+      "cell coverage as a model input with a learned weight for partly covered cells",
+      "compact inputs: 14 optical values and 5 date features, no constant inputs"
+    ],
+    "finished": "2026-12-02T12:49:23+00:00",
+    "best_epoch": 17,
+    "best_objective": 0.18050997355919562,
+    "best_average_epoch": 13,
+    "best_average_objective": 0.1710857889199846,
+    "epochs_done": 22,
+    "wall_seconds_this_session": 1805.3279446810484,
+    "peak_rss_gib": 9.331424713134766,
+    "peak_gpu_gib": 23.19932508468628
+  }
+]

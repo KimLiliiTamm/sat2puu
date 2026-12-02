@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="656.68129pt" height="365.76pt" viewBox="0 0 656.68129 365.76" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-02T22:23:40.287665</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 365.76 
+L 656.68129 365.76 
+L 656.68129 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 248.930625 352.8 
+L 629.029116 352.8 
+L 629.029116 12.96 
+L 248.930625 12.96 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="matplotlib.axis_1"/>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_1"/>
+     <g id="text_1">
+      <text style="font-size: 13px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1d2226" x="241.930625" y="58.360308" transform="rotate(-0 241.930625 58.360308)">Neural network (4 networks averaged)</text>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_2"/>
+     <g id="text_2">
+      <text style="font-size: 13px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #5b6369" x="241.930625" y="123.714154" transform="rotate(-0 241.930625 123.714154)">One network</text>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_3"/>
+     <g id="text_3">
+      <text style="font-size: 13px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #5b6369" x="241.930625" y="189.068" transform="rotate(-0 241.930625 189.068)">XGBoost, our features</text>
+     </g>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_4"/>
+     <g id="text_4">
+      <text style="font-size: 13px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #5b6369" x="241.930625" y="254.421846" transform="rotate(-0 241.930625 254.421846)">XGBoost, thesis recipe (Sentinel-2 part)</text>
+     </g>
+    </g>
+    <g id="ytick_5">
+     <g id="line2d_5"/>
+     <g id="text_5">
+      <text style="font-size: 13px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #5b6369" x="241.930625" y="319.775692" transform="rotate(-0 241.930625 319.775692)">Average composition</text>
+     </g>
+    </g>
+   </g>
+   <g id="patch_3">
+    <path d="M 248.930625 71.778462 
+L 332.294661 71.778462 
+Q 335.174661 71.778462 335.174661 68.898462 
+L 335.174661 35.446154 
+Q 335.174661 32.566154 332.294661 32.566154 
+L 248.930625 32.566154 
+z
+" clip-path="url(#p2672f57a9e)" style="fill: #25318a"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 248.930625 137.132308 
+L 334.171568 137.132308 
+Q 337.051568 137.132308 337.051568 134.252308 
+L 337.051568 100.8 
+Q 337.051568 97.92 334.171568 97.92 
+L 248.930625 97.92 
+z
+" clip-path="url(#p2672f57a9e)" style="fill: #5f74e4"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 248.930625 202.486154 
+L 364.403059 202.486154 
+Q 367.283059 202.486154 367.283059 199.606154 
+L 367.283059 166.153846 
+Q 367.283059 163.273846 364.403059 163.273846 
+L 248.930625 163.273846 
+z
+" clip-path="url(#p2672f57a9e)" style="fill: #596170"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 248.930625 267.84 
+L 381.162316 267.84 
+Q 384.042316 267.84 384.042316 264.96 
+L 384.042316 231.507692 
+Q 384.042316 228.627692 381.162316 228.627692 
+L 248.930625 228.627692 
+z
+" clip-path="url(#p2672f57a9e)" style="fill: #9ca3ac"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 248.930625 333.193846 
+L 584.105665 333.193846 
+Q 586.985665 333.193846 586.985665 330.313846 
+L 586.985665 296.861538 
+Q 586.985665 293.981538 584.105665 293.981538 
+L 248.930625 293.981538 
+z
+" clip-path="url(#p2672f57a9e)" style="fill: #d4d7da"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 248.930625 352.8 
+L 248.930625 12.96 
+" style="fill: none; stroke: #c2c7cb; stroke-width: 0.9; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_6">
+    <text style="font-weight: 700; font-size: 14px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1d2226" x="344.174661" y="57.478308" transform="rotate(-0 344.174661 57.478308)">14.5 pp</text>
+   </g>
+   <g id="text_7">
+    <text style="font-size: 14px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1d2226" x="346.051568" y="122.699154" transform="rotate(-0 346.051568 122.699154)">14.8 pp</text>
+   </g>
+   <g id="text_8">
+    <text style="font-size: 14px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1d2226" x="376.283059" y="188.053" transform="rotate(-0 376.283059 188.053)">19.9 pp</text>
+   </g>
+   <g id="text_9">
+    <text style="font-size: 14px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1d2226" x="393.042316" y="253.406846" transform="rotate(-0 393.042316 253.406846)">22.7 pp</text>
+   </g>
+   <g id="text_10">
+    <text style="font-size: 14px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1d2226" x="595.985665" y="318.760692" transform="rotate(-0 595.985665 318.760692)">56.9 pp</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p2672f57a9e">
+   <rect x="248.930625" y="12.96" width="380.098491" height="339.84"/>
+  </clipPath>
+ </defs>
+</svg>

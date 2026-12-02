@@ -1,0 +1,6 @@
+{
+ "Results and model comparison": ["models_headline", "held_out_sets", "difference_bells_models", "paired_improvement", "error_within", "error_by_stand_size", "error_by_species_count", "error_by_stage_and_label_age", "per_species_quality", "main_species_accuracy"],
+ "Error and confidence": ["confidence_curves", "confidence_bells", "error_by_confidence", "confidence_calibration", "coverage_curve", "main_species_by_confidence", "spread_vs_error", "error_distribution", "error_by_species_ridges"],
+ "Species and maps": ["share_scatter_species", "share_reliability", "main_species_confusion", "composition_by_county", "map_error", "map_confidence", "map_error_and_confidence", "map_main_species"],
+ "Training and experiments": ["model_diagram", "data_overview", "progress_steps", "width_and_depth", "ensemble_size", "correction_tradeoff", "training_curves", "training_loss_terms", "year_transfer"]
+}

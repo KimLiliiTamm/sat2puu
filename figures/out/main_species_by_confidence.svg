@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="656.63618pt" height="301.226667pt" viewBox="0 0 656.63618 301.226667" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-02T22:23:32.714556</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 301.226667 
+L 656.63618 301.226667 
+L 656.63618 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 148.927813 242.976667 
+L 632.504342 242.976667 
+L 632.504342 30.94 
+L 148.927813 30.94 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <path d="M 148.927813 242.976667 
+L 148.927813 30.94 
+" clip-path="url(#p050ac087f3)" style="fill: none; stroke: #e7e9eb; stroke-width: 0.9; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_2"/>
+     <g id="text_1">
+      <text style="font-size: 13px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5b6369" x="148.927813" y="262.352667" transform="rotate(-0 148.927813 262.352667)">0 %</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_3">
+      <path d="M 256.869002 242.976667 
+L 256.869002 30.94 
+" clip-path="url(#p050ac087f3)" style="fill: none; stroke: #e7e9eb; stroke-width: 0.9; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_4"/>
+     <g id="text_2">
+      <text style="font-size: 13px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5b6369" x="256.869002" y="262.352667" transform="rotate(-0 256.869002 262.352667)">25 %</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_5">
+      <path d="M 364.810192 242.976667 
+L 364.810192 30.94 
+" clip-path="url(#p050ac087f3)" style="fill: none; stroke: #e7e9eb; stroke-width: 0.9; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_6"/>
+     <g id="text_3">
+      <text style="font-size: 13px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5b6369" x="364.810192" y="262.352667" transform="rotate(-0 364.810192 262.352667)">50 %</text>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_7">
+      <path d="M 472.751381 242.976667 
+L 472.751381 30.94 
+" clip-path="url(#p050ac087f3)" style="fill: none; stroke: #e7e9eb; stroke-width: 0.9; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_8"/>
+     <g id="text_4">
+      <text style="font-size: 13px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5b6369" x="472.751381" y="262.352667" transform="rotate(-0 472.751381 262.352667)">75 %</text>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_9">
+      <path d="M 580.692571 242.976667 
+L 580.692571 30.94 
+" clip-path="url(#p050ac087f3)" style="fill: none; stroke: #e7e9eb; stroke-width: 0.9; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_10"/>
+     <g id="text_5">
+      <text style="font-size: 13px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5b6369" x="580.692571" y="262.352667" transform="rotate(-0 580.692571 262.352667)">100 %</text>
+     </g>
+    </g>
+    <g id="text_6">
+     <text style="font-size: 13px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5b6369" x="390.716077" y="285.497667" transform="rotate(-0 390.716077 285.497667)">Stands whose predicted main species is the register's</text>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2"/>
+   <g id="line2d_11">
+    <path d="M 527.366111 242.976667 
+L 527.366111 30.94 
+" clip-path="url(#p050ac087f3)" style="fill: none; stroke: #5b6369; stroke-width: 1.1; stroke-linecap: round"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 148.927813 88.395097 
+L 576.76868 88.395097 
+Q 579.64868 88.395097 579.64868 85.515097 
+L 579.64868 51.60372 
+Q 579.64868 48.72372 576.76868 48.72372 
+L 148.927813 48.72372 
+z
+" clip-path="url(#p050ac087f3)" style="fill: #0aac23"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 148.927813 156.794022 
+L 529.983802 156.794022 
+Q 532.863802 156.794022 532.863802 153.914022 
+L 532.863802 120.002645 
+Q 532.863802 117.122645 529.983802 117.122645 
+L 148.927813 117.122645 
+z
+" clip-path="url(#p050ac087f3)" style="fill: #e09a00"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 148.927813 225.192946 
+L 425.814719 225.192946 
+Q 428.694719 225.192946 428.694719 222.312946 
+L 428.694719 188.40157 
+Q 428.694719 185.52157 425.814719 185.52157 
+L 148.927813 185.52157 
+z
+" clip-path="url(#p050ac087f3)" style="fill: #dc3c3d"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 148.927813 242.976667 
+L 148.927813 30.94 
+" style="fill: none; stroke: #c2c7cb; stroke-width: 0.9; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_7">
+    <text style="font-weight: 500; font-size: 18px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1d2226" x="585.64868" y="75.381409" transform="rotate(-0 585.64868 75.381409)">99.8 %</text>
+   </g>
+   <g id="text_8">
+    <text style="font-weight: 500; font-size: 18px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1d2226" x="538.863802" y="143.780333" transform="rotate(-0 538.863802 143.780333)">88.9 %</text>
+   </g>
+   <g id="text_9">
+    <text style="font-weight: 500; font-size: 18px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #1d2226" x="434.694719" y="212.179258" transform="rotate(-0 434.694719 212.179258)">64.8 %</text>
+   </g>
+   <g id="text_10">
+    <text style="font-size: 14px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1d2226" x="136.927813" y="73.732409" transform="rotate(-0 136.927813 73.732409)">High confidence</text>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 14px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1d2226" x="136.927813" y="142.131333" transform="rotate(-0 136.927813 142.131333)">Medium confidence</text>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 14px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: end; fill: #1d2226" x="136.927813" y="210.530258" transform="rotate(-0 136.927813 210.530258)">Low confidence</text>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 12px; font-family: 'Helvetica Neue', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #5b6369" x="527.366111" y="24.384" transform="rotate(-0 527.366111 24.384)">all stands 87.6 %</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p050ac087f3">
+   <rect x="148.927813" y="30.94" width="483.576529" height="212.036667"/>
+  </clipPath>
+ </defs>
+</svg>

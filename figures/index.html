@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sat2puu charts</title>
+<style>
+  :root { --bg: #f3f4f5; --card: #ffffff; --ink: #1d2226; --ink-2: #5c636a; --line: #e2e5e8; --accent: #25318a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  header { position: sticky; top: 0; z-index: 1; background: rgba(243, 244, 245, 0.94);
+           backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+  .bar { max-width: 1180px; margin: 0 auto; padding: 14px 28px; display: flex; gap: 28px; align-items: baseline; flex-wrap: wrap; }
+  .bar h1 { font-size: 18px; font-weight: 500; margin: 0; }
+  .bar span { color: var(--ink-2); font-size: 14px; }
+  nav a { color: var(--ink-2); text-decoration: none; margin-right: 18px; font-size: 14px; }
+  nav a:hover { color: var(--accent); }
+  main { max-width: 1180px; margin: 0 auto; padding: 8px 28px 80px; }
+  h2 { font-size: 24px; font-weight: 500; margin: 56px 0 20px; scroll-margin-top: 70px; }
+  figure { margin: 0 0 28px; background: var(--card); border-radius: 10px; padding: 28px 32px 22px;
+           box-shadow: 0 1px 2px rgba(29, 34, 38, 0.06); scroll-margin-top: 70px; }
+  figure img { display: block; max-width: 100%; max-height: 640px; height: auto; margin: 0 auto; }
+  figcaption { max-width: 860px; margin: 22px auto 0; border-top: 1px solid var(--line); padding-top: 14px; }
+  .name { font: 13px/1.4 ui-monospace, Menlo, monospace; color: var(--ink-2); }
+  h3 { font-size: 19px; font-weight: 500; margin: 4px 0 4px; }
+  .subtitle { margin: 0 0 8px; color: var(--ink); }
+  .note { margin: 0 0 8px; color: var(--ink-2); font-size: 14px; }
+  .files { margin: 0; font-size: 14px; }
+  .files a { color: var(--accent); margin-right: 14px; text-decoration: none; }
+  .files a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>sat2puu charts</h1>
+    <span>36 charts, test set of 46,828 stands</span>
+    <nav><a href="#results-and-model-comparison">Results and model comparison</a> <a href="#error-and-confidence">Error and confidence</a> <a href="#species-and-maps">Species and maps</a> <a href="#training-and-experiments">Training and experiments</a></nav>
+  </div>
+</header>
+<main>
+  <section id="results-and-model-comparison">
+    <h2>Results and model comparison</h2>
+    <figure id="models_headline">
+      <a href="out/models_headline.png"><img src="out/models_headline.png" alt="The network&#x27;s share error is 5.4 pp lower than the best XGBoost" loading="lazy"></a>
+      <figcaption>
+        <div class="name">models_headline</div>
+        <h3>The network&#x27;s share error is 5.4 pp lower than the best XGBoost</h3>
+        <p class="subtitle">Mean share error against the forest register on 46,828 test stands; lower is better.</p>
+        <p class="note">Share error: half the summed absolute difference between predicted and register shares. Lead over XGBoost (our features) 5.4 pp (5.3-5.5), 27 % less error. 95 % bootstrap intervals over 1,948 5 km squares: Neural network 14.3-14.7; One network 14.7-15.0; XGBoost, ours 19.7-20.2; XGBoost, thesis 22.5-23.0; Average 56.7-57.2. The thesis recipe also used lidar height and soil, which we did not have.</p>
+        <p class="files"><a href="out/models_headline.png">PNG</a> <a href="out/models_headline.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="held_out_sets">
+      <a href="out/held_out_sets.png"><img src="out/held_out_sets.png" alt="The network leads by 5-6 pp on every held-out set" loading="lazy"></a>
+      <figcaption>
+        <div class="name">held_out_sets</div>
+        <h3>The network leads by 5-6 pp on every held-out set</h3>
+        <p class="subtitle">Mean share error against the forest register; lower is better. The error rises about 1 pp on whole held-out squares and doubles on young stands, a stage the models never trained on.</p>
+        <p class="note">Sets: test 46,828 stands; held-out squares 15,406 stands in 209 squares; benchmark 1,364 later-stage stands of the earlier comparison; young 15,000 stands. Lead of the network: 5.4, 6.3, 5.6, 5.1 pp. Soft bands behind the dots: 95 % bootstrap interval over 5 km squares (the benchmark stands lie in only 94 squares). About a quarter of the held-out-square stands appeared in prediction files of earlier work.</p>
+        <p class="files"><a href="out/held_out_sets.png">PNG</a> <a href="out/held_out_sets.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="difference_bells_models">
+      <a href="out/difference_bells_models.png"><img src="out/difference_bells_models.png" alt="The network&#x27;s share errors cluster tightest around zero" loading="lazy"></a>
+      <figcaption>
+        <div class="name">difference_bells_models</div>
+        <h3>The network&#x27;s share errors cluster tightest around zero</h3>
+        <p class="subtitle">Predicted minus register share for each species with at least 5 % in the register or the prediction, on 46,828 test stands; smoothed density per model.</p>
+        <p class="note">Mean absolute difference: network 9.5 pp, XGBoost (our features) 12.2, thesis recipe 13.6; within 10 pp of the register: 68 %, 57 %, 52 %. Species-stand pairs: 136,288, 145,902, 150,592 (the 5 % rule uses each model&#x27;s own prediction). The shoulders either side of zero are species that only one side has at 5 % or more: a register species the model leaves out (left) or a species the model adds (right); pairs where both have it form one peak at zero. Gaussian kernel of 2.5 pp; curve area 100 %; differences beyond ±45 pp are off the axis.</p>
+        <p class="files"><a href="out/difference_bells_models.png">PNG</a> <a href="out/difference_bells_models.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="paired_improvement">
+      <a href="out/paired_improvement.png"><img src="out/paired_improvement.png" alt="The network is closer to the register on 69 % of stands" loading="lazy"></a>
+      <figcaption>
+        <div class="name">paired_improvement</div>
+        <h3>The network is closer to the register on 69 % of stands</h3>
+        <p class="subtitle">Per test stand, XGBoost&#x27;s (our features) share error minus the network&#x27;s, in 1 pp steps; right of zero the network is better. 46,828 stands.</p>
+        <p class="note">Bar height: share of all test stands; the percentages are the stands on each side of zero. Median difference 3.1 pp. The end bins also hold the stands beyond -30 pp (0.2 %) and 50 pp (0.5 %). No stand is tied.</p>
+        <p class="files"><a href="out/paired_improvement.png">PNG</a> <a href="out/paired_improvement.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="error_within">
+      <a href="out/error_within.png"><img src="out/error_within.png" alt="The network gets 45 % of stands within 10 pp; XGBoost 32 %" loading="lazy"></a>
+      <figcaption>
+        <div class="name">error_within</div>
+        <h3>The network gets 45 % of stands within 10 pp; XGBoost 32 %</h3>
+        <p class="subtitle">Share of the 46,828 test stands whose share error is at most the value on the axis; higher is better. Within 20 pp: 76 % against 60 %.</p>
+        <p class="note">Share error: the part of a stand&#x27;s composition put on the wrong species. Medians: network 11.3, XGBoost, ours 16.1, XGBoost, thesis recipe (Sentinel-2 part) 19.2 pp. Dots mark 10 and 20 pp; the XGBoosts there: ours 32 % and 60 %, thesis recipe 25 % and 52 %.</p>
+        <p class="files"><a href="out/error_within.png">PNG</a> <a href="out/error_within.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="error_by_stand_size">
+      <a href="out/error_by_stand_size.png"><img src="out/error_by_stand_size.png" alt="Small stands are hardest; the network leads at every size" loading="lazy"></a>
+      <figcaption>
+        <div class="name">error_by_stand_size</div>
+        <h3>Small stands are hardest; the network leads at every size</h3>
+        <p class="subtitle">Mean share error against the forest register on 46,828 test stands, by stand size. Shaded: the network&#x27;s lead over XGBoost (our features).</p>
+        <p class="note">Stands per group (cells): 1-5: 218, 6-10: 7,155, 11-25: 17,530, 26-60: 14,810, 61-127: 5,859, 128: 1,256. Lead over XGBoost, ours, smallest to largest: 5.9, 6.8, 6.0, 4.8, 4.1, 2.9 pp; relative to XGBoost&#x27;s error it is similar in every group (22-28 %). No test stand has a single cell; a stand is cut to at most 128 cells.</p>
+        <p class="files"><a href="out/error_by_stand_size.png">PNG</a> <a href="out/error_by_stand_size.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="error_by_species_count">
+      <a href="out/error_by_species_count.png"><img src="out/error_by_species_count.png" alt="Mixed stands are harder: the error grows with each species" loading="lazy"></a>
+      <figcaption>
+        <div class="name">error_by_species_count</div>
+        <h3>Mixed stands are harder: the error grows with each species</h3>
+        <p class="subtitle">Mean share error against the forest register on 46,828 test stands, by how many species the register lists; lower is better.</p>
+        <p class="note">Share of test stands by species count: 1: 17 %, 2: 32 %, 3: 33 %, 4: 15 %, 5 or more: 4 %. &quot;Other&quot; (every species outside the six) counts as one species. The register&#x27;s shares are inventory estimates, so in mixed stands part of the error may be the register&#x27;s.</p>
+        <p class="files"><a href="out/error_by_species_count.png">PNG</a> <a href="out/error_by_species_count.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="error_by_stage_and_label_age">
+      <a href="out/error_by_stage_and_label_age.png"><img src="out/error_by_stage_and_label_age.png" alt="Mature stands fit worst, more so where the register entry is older" loading="lazy"></a>
+      <figcaption>
+        <div class="name">error_by_stage_and_label_age</div>
+        <h3>Mature stands fit worst, more so where the register entry is older</h3>
+        <p class="subtitle">Mean share error (pp) by development stage and inventory year, 46,828 test stands; the images are all from 2025</p>
+        <p class="note">An older entry has had more seasons of cutting, storms and growth before the 2025 images, so part of the gap may be the register being out of date rather than the model. Each cell holds 1,363 to 5,122 stands; young stands are not in the test set.</p>
+        <p class="files"><a href="out/error_by_stage_and_label_age.png">PNG</a> <a href="out/error_by_stage_and_label_age.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="per_species_quality">
+      <a href="out/per_species_quality.png"><img src="out/per_species_quality.png" alt="The network leads on all seven species; pine is easiest" loading="lazy"></a>
+      <figcaption>
+        <div class="name">per_species_quality</div>
+        <h3>The network leads on all seven species; pine is easiest</h3>
+        <p class="subtitle">R² of each species&#x27; predicted share against the forest register, on 46,828 test stands. &quot;Other&quot;, a pool of every species outside the six, is the hardest for every model.</p>
+        <p class="note">R²: the share of the register&#x27;s variation across stands that the prediction explains; it puts all species on one scale. XGBoost, thesis: the Sentinel-2 part of the earlier thesis recipe. RMSE in pp, network / XGBoost (our features): pine 9.1 / 12.4; birch 12.5 / 16.1; spruce 10.8 / 13.8; grey alder 8.7 / 11.5; black alder 5.7 / 7.5; aspen 6.9 / 9.1; other 5.1 / 6.3; it is small for rare species because their shares are mostly near zero.</p>
+        <p class="files"><a href="out/per_species_quality.png">PNG</a> <a href="out/per_species_quality.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="main_species_accuracy">
+      <a href="out/main_species_accuracy.png"><img src="out/main_species_accuracy.png" alt="The network names the register&#x27;s main species for 87.6 % of stands" loading="lazy"></a>
+      <figcaption>
+        <div class="name">main_species_accuracy</div>
+        <h3>The network names the register&#x27;s main species for 87.6 % of stands</h3>
+        <p class="subtitle">Share of test stands whose largest predicted species is the register&#x27;s largest; 46,167 stands with one largest register share.</p>
+        <p class="note">Main species: the species with the largest register share. Stands by main species: pine 13,209, birch 15,671, spruce 8,956, grey alder 3,834, black alder 1,527, aspen 2,404, other 566. The average composition always names birch, the most common main species, so its figure is the share of birch stands.</p>
+        <p class="files"><a href="out/main_species_accuracy.png">PNG</a> <a href="out/main_species_accuracy.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+  </section>
+  <section id="error-and-confidence">
+    <h2>Error and confidence</h2>
+    <figure id="confidence_curves">
+      <a href="out/confidence_curves.png"><img src="out/confidence_curves.png" alt="High confidence means small errors, low confidence large ones" loading="lazy"></a>
+      <figcaption>
+        <div class="name">confidence_curves</div>
+        <h3>High confidence means small errors, low confidence large ones</h3>
+        <p class="subtitle">Share error of the 46,828 test stands by the model&#x27;s confidence: high (expected error below 10 pp), medium (10-20 pp), low (above 20 pp)</p>
+        <p class="note">Share error against the forest register. Each curve has unit area, so the shapes compare, not the group sizes (high 14,898, medium 22,506, low 9,424 stands). Mean error: high 5.9 pp, medium 14.6 pp, low 27.9 pp. Smoothed with a gaussian a quarter of each group&#x27;s interquartile range wide (1.6, 2.7, 4.9 pp), mirrored at 0 pp so no density falls below zero. Error beyond 60 pp not shown (1.1 % of stands).</p>
+        <p class="files"><a href="out/confidence_curves.png">PNG</a> <a href="out/confidence_curves.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="confidence_bells">
+      <a href="out/confidence_bells.png"><img src="out/confidence_bells.png" alt="At high confidence the predicted shares stay close to the register" loading="lazy"></a>
+      <figcaption>
+        <div class="name">confidence_bells</div>
+        <h3>At high confidence the predicted shares stay close to the register</h3>
+        <p class="subtitle">Predicted minus register share of each species in a test stand, by the model&#x27;s confidence: high (expected error below 10 pp), medium (10-20 pp), low (above 20 pp)</p>
+        <p class="note">Every species with at least 5 % in the register or in the prediction counts once (high 28,245, medium 71,043, low 37,000 species shares from 14,898 / 22,506 / 9,424 stands). Each curve has unit area, so the shapes compare, not the group sizes. Medians 0.0, −0.1, +1.3 pp; within ±10 pp: 86 %, 68 %, 51 % (high, medium, low). Smoothed with a gaussian a quarter of each group&#x27;s interquartile range wide (2.1, 3.3, 4.8 pp). Differences beyond ±40 pp not shown.</p>
+        <p class="files"><a href="out/confidence_bells.png">PNG</a> <a href="out/confidence_bells.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="error_by_confidence">
+      <a href="out/error_by_confidence.png"><img src="out/error_by_confidence.png" alt="The confidence label separates small errors from large ones" loading="lazy"></a>
+      <figcaption>
+        <div class="name">error_by_confidence</div>
+        <h3>The confidence label separates small errors from large ones</h3>
+        <p class="subtitle">Share error of the 46,828 test stands by the model&#x27;s confidence: high below 10 pp expected error, medium 10-20, low above 20</p>
+        <p class="note">Share error against the forest register. Smoothed histograms, each row scaled to the same peak height, so the shapes compare, not the row sizes (high 14,898, medium 22,506, low 9,424 stands). Under 10 pp / 20 pp and more: high 83 % / 3 %, medium 35 % / 22 %, low 8 % / 64 %. Error beyond 60 pp not shown (1.1 % of stands).</p>
+        <p class="files"><a href="out/error_by_confidence.png">PNG</a> <a href="out/error_by_confidence.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="confidence_calibration">
+      <a href="out/confidence_calibration.png"><img src="out/confidence_calibration.png" alt="The expected error matches the observed error in every tenth" loading="lazy"></a>
+      <figcaption>
+        <div class="name">confidence_calibration</div>
+        <h3>The expected error matches the observed error in every tenth</h3>
+        <p class="subtitle">46,828 test stands in ten equal groups of about 4,683, sorted by the model&#x27;s expected error</p>
+        <p class="note">Grey diagonal: expected = observed. Dot: the group&#x27;s mean expected and mean observed error; bar: 25th to 75th percentile of the observed error in the group. Most confident tenth: expected 2.5 pp, observed 2.4 pp; least confident: 32.8 pp and 33.2 pp. Observed: share error against the forest register. Per stand the rank correlation is 0.71: the groups agree, single stands scatter. Strip on top: the confidence levels (expected error below 10 pp, 10-20, above 20).</p>
+        <p class="files"><a href="out/confidence_calibration.png">PNG</a> <a href="out/confidence_calibration.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="coverage_curve">
+      <a href="out/coverage_curve.png"><img src="out/coverage_curve.png" alt="Keep the most confident half and the error drops to 8 pp" loading="lazy"></a>
+      <figcaption>
+        <div class="name">coverage_curve</div>
+        <h3>Keep the most confident half and the error drops to 8 pp</h3>
+        <p class="subtitle">Mean share error of the kept stands, most confident first; 46,828 test stands sorted by the model&#x27;s expected error</p>
+        <p class="note">Share error against the forest register. The curve starts at the most confident tenth. The grey line is all stands (14.5 pp), which is also what a random selection would keep on average. Each point is a mean over the kept stands: single stands still scatter.</p>
+        <p class="files"><a href="out/coverage_curve.png">PNG</a> <a href="out/coverage_curve.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="main_species_by_confidence">
+      <a href="out/main_species_by_confidence.png"><img src="out/main_species_by_confidence.png" alt="At high confidence, 99.8 % of main species match the register" loading="lazy"></a>
+      <figcaption>
+        <div class="name">main_species_by_confidence</div>
+        <h3>At high confidence, 99.8 % of main species match the register</h3>
+        <p class="subtitle">Test stands whose largest predicted share is the register&#x27;s largest species, by the model&#x27;s confidence; 46,167 stands</p>
+        <p class="note">Confidence from the model&#x27;s expected error: high below 10 pp, medium 10 to 20 pp, low 20 pp and above. Stands: high 14,890 (32 %), medium 22,153 (48 %), low 9,124 (20 %); 661 stands with a tied largest register share (such as 50/50) are left out.</p>
+        <p class="files"><a href="out/main_species_by_confidence.png">PNG</a> <a href="out/main_species_by_confidence.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="spread_vs_error">
+      <a href="out/spread_vs_error.png"><img src="out/spread_vs_error.png" alt="When the four networks disagree, the error is usually larger" loading="lazy"></a>
+      <figcaption>
+        <div class="name">spread_vs_error</div>
+        <h3>When the four networks disagree, the error is usually larger</h3>
+        <p class="subtitle">46,828 test stands in ten equal groups of about 4,683, from the most to the least agreement</p>
+        <p class="note">Each tick is one tenth of the stands, labelled with its mean disagreement; dot: the tenth&#x27;s mean error. Disagreement: the mean share error between each network&#x27;s shares and the average of the four. Share error against the forest register. Per stand the rank correlation is 0.66 (the model&#x27;s expected error: 0.71). Bars: 25th to 75th percentile of each group.</p>
+        <p class="files"><a href="out/spread_vs_error.png">PNG</a> <a href="out/spread_vs_error.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="error_distribution">
+      <a href="out/error_distribution.png"><img src="out/error_distribution.png" alt="Half the stands are within 11.3 pp; a long tail lifts the mean" loading="lazy"></a>
+      <figcaption>
+        <div class="name">error_distribution</div>
+        <h3>Half the stands are within 11.3 pp; a long tail lifts the mean</h3>
+        <p class="subtitle">Share error per stand against the forest register, 46,828 test stands, in 1 pp steps</p>
+        <p class="note">Share error: the part of a stand&#x27;s composition put on the wrong species. The first bar: 3,037 stands under 1 pp, 69 % of them pure (one species). The last bar holds the 1.1 % of stands at 60 pp or more (up to 100 pp).</p>
+        <p class="files"><a href="out/error_distribution.png">PNG</a> <a href="out/error_distribution.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="error_by_species_ridges">
+      <a href="out/error_by_species_ridges.png"><img src="out/error_by_species_ridges.png" alt="With each extra species the whole error distribution moves right" loading="lazy"></a>
+      <figcaption>
+        <div class="name">error_by_species_ridges</div>
+        <h3>With each extra species the whole error distribution moves right</h3>
+        <p class="subtitle">Share error per stand by the number of register species, 46,828 test stands. White tick: median</p>
+        <p class="note">Densities scaled to the same peak height, so the shapes compare, not the row sizes (1 species 7,921, 2 species 14,776, 3 species 15,345, 4 species 6,946, 5 or more species 1,840 stands). A species counts from a 5 % share; &quot;other&quot; counts as one. Error beyond 60 pp not shown (1.1 % of stands).</p>
+        <p class="files"><a href="out/error_by_species_ridges.png">PNG</a> <a href="out/error_by_species_ridges.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+  </section>
+  <section id="species-and-maps">
+    <h2>Species and maps</h2>
+    <figure id="share_scatter_species">
+      <a href="out/share_scatter_species.png"><img src="out/share_scatter_species.png" alt="Predicted shares follow the register; &quot;other&quot; scatters most" loading="lazy"></a>
+      <figcaption>
+        <div class="name">share_scatter_species</div>
+        <h3>Predicted shares follow the register; &quot;other&quot; scatters most</h3>
+        <p class="subtitle">Where the predictions fall for each register share, 46,828 test stands</p>
+        <p class="note">Each 5 pp column of register share sums to 100 % (blank if under 20 stands). The line marks agreement.</p>
+        <p class="files"><a href="out/share_scatter_species.png">PNG</a> <a href="out/share_scatter_species.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="share_reliability">
+      <a href="out/share_reliability.png"><img src="out/share_reliability.png" alt="Predicted shares mean what they say" loading="lazy"></a>
+      <figcaption>
+        <div class="name">share_reliability</div>
+        <h3>Predicted shares mean what they say</h3>
+        <p class="subtitle">Mean register share of the test stands grouped by predicted share, 46,828 stands</p>
+        <p class="note">Groups of 10 pp around 0, 10, ..., 100 %. Open markers: under 50 stands; elsewhere the register mean is within 4.5 pp of the prediction. Grey band: agreement.</p>
+        <p class="files"><a href="out/share_reliability.png">PNG</a> <a href="out/share_reliability.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="main_species_confusion">
+      <a href="out/main_species_confusion.png"><img src="out/main_species_confusion.png" alt="Same main species as the register for 87.6 % of stands" loading="lazy"></a>
+      <figcaption>
+        <div class="name">main_species_confusion</div>
+        <h3>Same main species as the register for 87.6 % of stands</h3>
+        <p class="subtitle">Percent of each register row, 46,167 test stands. Most mix-ups go to birch, the commonest species.</p>
+        <p class="note">Main species: a stand&#x27;s largest share. Rows hold 15,671 (birch) to 566 (other) stands. 661 stands with tied register shares are left out, as in the final report. Blank: below 0.5 %.</p>
+        <p class="files"><a href="out/main_species_confusion.png">PNG</a> <a href="out/main_species_confusion.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="composition_by_county">
+      <a href="out/composition_by_county.png"><img src="out/composition_by_county.png" alt="County averages match the register within 2 pp" loading="lazy"></a>
+      <figcaption>
+        <div class="name">composition_by_county</div>
+        <h3>County averages match the register within 2 pp</h3>
+        <p class="subtitle">Average species shares of the test stands per county, from the most pine to the least</p>
+        <p class="note">46,828 test stands (1,015 to 5,398 per county). The model gives a little more birch in every county (+0.5 to +1.5 pp).</p>
+        <p class="files"><a href="out/composition_by_county.png">PNG</a> <a href="out/composition_by_county.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="map_error">
+      <a href="out/map_error.png"><img src="out/map_error.png" alt="No part of Estonia is much worse than the rest" loading="lazy"></a>
+      <figcaption>
+        <div class="name">map_error</div>
+        <h3>No part of Estonia is much worse than the rest</h3>
+        <p class="subtitle">Mean share error of the test stands per 10 km square. County means: 13.4 pp (Saare) to 15.6 pp (Rapla).</p>
+        <p class="note">46,828 test stands in 529 squares, 84 per square (median); half-size squares hold fewer than 10. Error against the forest register.</p>
+        <p class="files"><a href="out/map_error.png">PNG</a> </p>
+      </figcaption>
+    </figure>
+    <figure id="map_confidence">
+      <a href="out/map_confidence.png"><img src="out/map_confidence.png" alt="The model&#x27;s own confidence draws much the same map" loading="lazy"></a>
+      <figcaption>
+        <div class="name">map_confidence</div>
+        <h3>The model&#x27;s own confidence draws much the same map</h3>
+        <p class="subtitle">Mean expected error of the test stands per 10 km square (below 10 pp: high confidence, above 20 pp: low). Correlation with the actual error: 0.90.</p>
+        <p class="note">Mean expected error 14.4 pp, actual 14.5. Correlation over 489 squares with 10+ stands; county means agree within 0.6 pp. Half-size squares: fewer than 10 stands.</p>
+        <p class="files"><a href="out/map_confidence.png">PNG</a> </p>
+      </figcaption>
+    </figure>
+    <figure id="map_error_and_confidence">
+      <a href="out/map_error_and_confidence.png"><img src="out/map_error_and_confidence.png" alt="Where the model errs more, it expects to" loading="lazy"></a>
+      <figcaption>
+        <div class="name">map_error_and_confidence</div>
+        <h3>Where the model errs more, it expects to</h3>
+        <p class="subtitle">Mean share error (against the register) and mean expected error of the test stands per 10 km square. Correlation: 0.90.</p>
+        <p class="note">46,828 test stands in 529 squares. Half-size squares: fewer than 10 stands. Correlation over the 489 squares with 10+ stands.</p>
+        <p class="files"><a href="out/map_error_and_confidence.png">PNG</a> </p>
+      </figcaption>
+    </figure>
+    <figure id="map_main_species">
+      <a href="out/map_main_species.png"><img src="out/map_main_species.png" alt="The model redraws Estonia&#x27;s forest pattern" loading="lazy"></a>
+      <figcaption>
+        <div class="name">map_main_species</div>
+        <h3>The model redraws Estonia&#x27;s forest pattern</h3>
+        <p class="subtitle">Most common main species of the test stands per 5 km square: the same in 86 % of 1,807 squares</p>
+        <p class="note">Main species: the largest share of a stand (46,167 stands with one largest register share). Half-size squares: fewer than 10 stands.</p>
+        <p class="files"><a href="out/map_main_species.png">PNG</a> </p>
+      </figcaption>
+    </figure>
+  </section>
+  <section id="training-and-experiments">
+    <h2>Training and experiments</h2>
+    <figure id="model_diagram">
+      <a href="out/model_diagram.png"><img src="out/model_diagram.png" alt="One network: 1,049,488 parameters from pixels to species shares" loading="lazy"></a>
+      <figcaption>
+        <div class="name">model_diagram</div>
+        <h3>One network: 1,049,488 parameters from pixels to species shares</h3>
+        <p class="subtitle">One stand at a time: up to 128 cells of 20 m, each seen on up to 48 dates of 2025. Indigo boxes are learned layers (sizes in, out; k = thousand parameters); white ones average, with one learned weight for coverage in the pool; the three output heads have 5.8 k. Under each box: the size of what it passes on; +1 the cell&#x27;s coverage, +3 three stand numbers.</p>
+        <p class="note">Input: 10 bands, 4 spreads of the 10 m pixels and 5 date features. Fully connected layers with GELU (sat2puu/model.py, width 384, one extra layer per stage). Four such networks (four seeds) are averaged, and a per-species threshold and power fitted on the calibration stands give the final shares. Loss: shares (cross-entropy + Brier + 0.25 Huber) + 0.25 main species + 0.1 pure or mixed.</p>
+        <p class="files"><a href="out/model_diagram.png">PNG</a> <a href="out/model_diagram.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="data_overview">
+      <a href="out/data_overview.png"><img src="out/data_overview.png" alt="About 260,000 training stands; 46,828 held back for the one test" loading="lazy"></a>
+      <figcaption>
+        <div class="name">data_overview</div>
+        <h3>About 260,000 training stands; 46,828 held back for the one test</h3>
+        <p class="subtitle">Stands by role, and how much a test stand gives the network: Sentinel-2 cells in its polygon and days of clear imagery from March to November 2025.</p>
+        <p class="note">Stands of at least 0.25 ha in stages pole to mature, inventoried 2022-2025, split at random by physical stand group. The test includes 8,494 earlier-used stands held out of training. The network reads at most 128 cells and 48 scenes (two per ten-day window); 2.7 % of test stands reach the cap of 128 cells. Median 24 cells (about 1 ha) and 27 days. Histograms on all 46,828 test stands.</p>
+        <p class="files"><a href="out/data_overview.png">PNG</a> <a href="out/data_overview.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="progress_steps">
+      <a href="out/progress_steps.png"><img src="out/progress_steps.png" alt="From 17.9 to 14.4 pp: widening the network gave the most" loading="lazy"></a>
+      <figcaption>
+        <div class="name">progress_steps</div>
+        <h3>From 17.9 to 14.4 pp: widening the network gave the most</h3>
+        <p class="subtitle">What each kept change took off the validation share error (38,335 stands), in the order the changes were made. Each bar runs from the error before the change to the error after it.</p>
+        <p class="note">Single networks: one or two seeds (four for cell coverage); seeds differ by up to 0.05 pp. For comparison, XGBoost with our features: 19.74 pp on the same stands. On the 46,828 test stands the final model scores 14.52 pp.</p>
+        <p class="files"><a href="out/progress_steps.png">PNG</a> <a href="out/progress_steps.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="width_and_depth">
+      <a href="out/width_and_depth.png"><img src="out/width_and_depth.png" alt="Depth helps more than width, and width stops helping at 384" loading="lazy"></a>
+      <figcaption>
+        <div class="name">width_and_depth</div>
+        <h3>Depth helps more than width, and width stops helping at 384</h3>
+        <p class="subtitle">Validation share error of single networks (38,335 stands). One extra layer per stage gains 0.29 pp at width 192; widening from 384 to 512 gains nothing.</p>
+        <p class="note">One seed per point, two at width 192 (dots); eight seeds of one setting differ by up to 0.05 pp. Parameter counts under the widths are those of the deeper network. All with compact inputs and cell coverage; the dashed line joins the two measured widths of the original depth.</p>
+        <p class="files"><a href="out/width_and_depth.png">PNG</a> <a href="out/width_and_depth.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="ensemble_size">
+      <a href="out/ensemble_size.png"><img src="out/ensemble_size.png" alt="Four networks give most of the gain from averaging" loading="lazy"></a>
+      <figcaption>
+        <div class="name">ensemble_size</div>
+        <h3>Four networks give most of the gain from averaging</h3>
+        <p class="subtitle">Share error against the number of networks averaged (mean over all subsets of that size): the study on 38,335 validation stands, the final ensemble on 46,828 test stands. Going from four to eight gains only 0.08 pp more.</p>
+        <p class="note">Correction with penalty 1. After it the final ensemble was scored only as one network (with its own correction) and as all four, so that line is dashed. The panels differ in network and stands: compare their shapes, not their levels.</p>
+        <p class="files"><a href="out/ensemble_size.png">PNG</a> <a href="out/ensemble_size.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="correction_tradeoff">
+      <a href="out/correction_tradeoff.png"><img src="out/correction_tradeoff.png" alt="The correction cuts the error by 0.39 pp at almost no cost" loading="lazy"></a>
+      <figcaption>
+        <div class="name">correction_tradeoff</div>
+        <h3>The correction cuts the error by 0.39 pp at almost no cost</h3>
+        <p class="subtitle">Share error against the share of mixed stands wrongly called pure, on 46,828 test stands, for each penalty of the correction. Down and left is better.</p>
+        <p class="note">Mixed: largest register share below 0.6 (11,604 test stands). Called pure: one named species predicted at 0.8 or more; 211 stands without the correction, 336 / 258 / 219 / 168 with penalty 0 / 0.5 / 1 / 2. The correction (per-species thresholds and a power) was fitted on the calibration stands for each penalty; penalty 1 was chosen before the test stands were scored.</p>
+        <p class="files"><a href="out/correction_tradeoff.png">PNG</a> <a href="out/correction_tradeoff.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="training_curves">
+      <a href="out/training_curves.png"><img src="out/training_curves.png" alt="The four networks train alike and settle after 13-15 epochs" loading="lazy"></a>
+      <figcaption>
+        <div class="name">training_curves</div>
+        <h3>The four networks train alike and settle after 13-15 epochs</h3>
+        <p class="subtitle">Validation share error of the four final networks after each epoch, 38,335 stands. After one epoch the averaged weights are at 18.9 pp, already below the best XGBoost (19.9 pp). Kept: epochs 13-15, 15.03-15.09 pp.</p>
+        <p class="note">All before the correction step. An epoch is one pass over the 259,847 training stands. Training stops 8 epochs after the averaged weights last improved; the dot is the epoch that is kept. A run of 21-23 epochs takes about 30 minutes on one A100 GPU.</p>
+        <p class="files"><a href="out/training_curves.png">PNG</a> <a href="out/training_curves.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="training_loss_terms">
+      <a href="out/training_loss_terms.png"><img src="out/training_loss_terms.png" alt="Past epoch 13: training loss falls, validation error creeps up" loading="lazy"></a>
+      <figcaption>
+        <div class="name">training_loss_terms</div>
+        <h3>Past epoch 13: training loss falls, validation error creeps up</h3>
+        <p class="subtitle">One of the four final networks (seed 42). Shaded: the epochs after the kept epoch 13 (dot), which training runs on to confirm that the validation error no longer improves.</p>
+        <p class="note">Loss per stand: composition (CE + Brier + 0.25 Huber) + 0.25 main species + 0.1 purity, logged every 50 steps (bold: smoothed); values written are epoch means. After epoch 13 the main-species part falls most (0.31 to 0.19, -38 %). The first logged steps (loss 2.0) are above the left panel. Training loss of the raw weights; validation error of the averaged weights, the copy that is kept, on 38,335 stands.</p>
+        <p class="files"><a href="out/training_loss_terms.png">PNG</a> <a href="out/training_loss_terms.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+    <figure id="year_transfer">
+      <a href="out/year_transfer.png"><img src="out/year_transfer.png" alt="With other years&#x27; imagery the error rises from 13 to 21-26 pp" loading="lazy"></a>
+      <figcaption>
+        <div class="name">year_transfer</div>
+        <h3>With other years&#x27; imagery the error rises from 13 to 21-26 pp</h3>
+        <p class="subtitle">The 2025-trained model on the same 17 random test stands with each year&#x27;s imagery. Solid bar: mean; dashed: the model&#x27;s own expected error, which hardly moves.</p>
+        <p class="note">Only 17 stands: the size of the effect, not a precise number. Change against 2025 in pp, paired by stand, with a 95 % bootstrap interval over the stands: 2023 +8.7 (+0.9 to +16.0); 2024 +12.3 (+5.5 to +19.7); 2026 +7.7 (+1.8 to +15.2); 2025, demo scenes -0.5 (-2.3 to +1.1). Not separated: weather and phenology of the year, which dates were clear, the imagery processing version, stands cut after their inventory (2026).</p>
+        <p class="files"><a href="out/year_transfer.png">PNG</a> <a href="out/year_transfer.svg">SVG</a></p>
+      </figcaption>
+    </figure>
+  </section>
+</main>
+</body>
+</html>
