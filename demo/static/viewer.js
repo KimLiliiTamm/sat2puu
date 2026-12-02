@@ -567,7 +567,7 @@
 
     async function load() {
       try {
-        const response = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/pixels`, { signal: controller.signal });
+        const response = await fetch(`api/jobs/${encodeURIComponent(jobId)}/pixels`, { signal: controller.signal });
         if (response.status === 410 || response.status === 404) {
           if (onGone) onGone();
           throw new Error("Run the model again to see its satellite data.");

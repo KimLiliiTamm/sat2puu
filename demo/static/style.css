@@ -125,6 +125,7 @@ button.busy::before {
 }
 .about { width: 340px; }
 .about p + p { margin-top: 8px; }
+.about .credits { font-size: 11px; line-height: 1.4; }
 
 .view-options { width: 320px; padding: 12px 14px; }
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; cursor: pointer; }

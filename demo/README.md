@@ -4,7 +4,11 @@ A local web app that shows what the final model does. It is a map of Estonia wit
 stand boundaries and the stands from the final evaluation. For any stand, or any area you draw anywhere
 in the world, it reads Sentinel-2 images of 2025, runs the model and shows the predicted tree-species
 shares, with a confidence (high, medium or low), and lets you look at the satellite data itself.
-Everything runs on this machine; nothing is hosted.
+Everything runs on this machine.
+
+The same demo is also online at https://sat2puu.osvald.nigola.net, as a static site where the data
+reading and the model run in the visitor's browser (no server; without the benchmark and
+comparison-square sets). How it is built and updated: [web/README.md](web/README.md).
 
 ## Run it
 

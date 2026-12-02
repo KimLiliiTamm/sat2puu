@@ -1,0 +1,15 @@
+{
+  "name": "sat2puu-demo-web",
+  "private": true,
+  "type": "module",
+  "description": "the static demo site: pipeline, model and the libraries it ships",
+  "scripts": {
+    "test": "node test/pipeline.test.mjs"
+  },
+  "dependencies": {
+    "@geoman-io/leaflet-geoman-free": "2.17.0",
+    "geotiff": "3.0.5",
+    "leaflet": "1.9.4",
+    "proj4": "2.23.0"
+  }
+}

@@ -10,6 +10,9 @@ const ZOOM_REGISTER = 14; // from it the register's stand boundaries
 const SCORED_LIMIT = 3000;
 const POLL_MS = 500;
 const OTHER_SETS = ["validation", "calibration", "benchmark", "blocks", "young"];
+// the static site (demo/web) has fewer sets: it lists them in meta.sets, and boot.js sets the flag
+let scoredSets = ["test", ...OTHER_SETS];
+const STATIC_SITE = Boolean(window.DEMO_STATIC_SITE);
 const ESTONIA = { west: 21.5, south: 57.3, east: 28.5, north: 60 }; // the box the register lookup accepts
 
 // error bins in pp and the sequential blue ramp (light = small error)
@@ -182,7 +185,7 @@ async function getJSON(url, options) {
   // aborted while the body was read: an abort, not an empty answer
   if (options && options.signal) options.signal.throwIfAborted();
   if (!response.ok) {
-    const failure = new Error(body && body.error ? body.error : `the server answered HTTP ${response.status}`);
+    const failure = new Error(body && body.error ? body.error : `the request failed (HTTP ${response.status})`);
     failure.status = response.status;
     failure.body = body;
     throw failure;
@@ -410,7 +413,7 @@ function satelliteLayer() {
   return L.tileLayer("https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg", {
     maxNativeZoom: 15,
     maxZoom: 19,
-    attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (contains modified Copernicus Sentinel data)',
+    attribution: '<a href="https://cloudless.eox.at">EOxCloudless 2024</a> by <a href="https://eox.at">EOX IT Services GmbH</a> (contains modified Copernicus Sentinel data 2024), <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>',
   });
 }
 const satellite = satelliteLayer();
@@ -630,7 +633,7 @@ async function showOverview() {
     setStatus("overview", "Loading squares…", "busy");
     let failed = false;
     try {
-      overviewRequest = overviewRequest || getJSON("/api/overview?set=test");
+      overviewRequest = overviewRequest || getJSON("api/overview?set=test");
       state.overview = await overviewRequest;
     } catch (error) {
       failed = true; // the next move tries again
@@ -649,7 +652,7 @@ async function showOverview() {
       layer.on("click", (event) => {
         if (map.pm.globalDrawModeEnabled()) return; // the click belongs to the drawing tool
         L.DomEvent.stopPropagation(event);
-        map.fitBounds(layer.getBounds(), { maxZoom: 13 });
+        map.fitBounds(layer.getBounds(), { maxZoom: 13, paddingTopLeft: [viewInset(), 0] });
       });
     },
   }).addTo(map);
@@ -685,8 +688,8 @@ function hideOverview() {
 // ---------------------------------------------------------------- scored stands
 
 function shownSets() {
-  if (state.view.all) return ["test", ...OTHER_SETS];
-  return ["test", ...OTHER_SETS].filter((name) => state.view[name]);
+  if (state.view.all) return scoredSets;
+  return scoredSets.filter((name) => state.view[name]);
 }
 
 async function loadScored() {
@@ -698,7 +701,7 @@ async function loadScored() {
   setStatus("scored", "Loading stands…", "busy");
   let data;
   try {
-    const url = `/api/scored?bbox=${bboxParam()}&sets=${sets.join(",")}&limit=${SCORED_LIMIT}`;
+    const url = `api/scored?bbox=${bboxParam()}&sets=${sets.join(",")}&limit=${SCORED_LIMIT}`;
     data = await getJSON(url, { signal: startRequest("scored") });
   } catch (error) {
     if (error.name === "AbortError") return; // a newer request, or clearScored, owns the status line
@@ -780,7 +783,7 @@ async function loadRegister() {
   setStatus("register", "Loading stand boundaries…", "busy");
   let data;
   try {
-    data = await getJSON(`/api/register?bbox=${bboxParam()}`, { signal: startRequest("register") });
+    data = await getJSON(`api/register?bbox=${bboxParam()}`, { signal: startRequest("register") });
   } catch (error) {
     if (error.name === "AbortError") return; // a newer request, or clearRegister, owns the status line
     setStatus("register", error.body && error.body.too_large ? null : "The forest register did not answer.", "error");
@@ -914,11 +917,11 @@ document.getElementById("finder").addEventListener("submit", async (event) => {
   const token = ++state.pick;
   const done = startBusy(event.target.querySelector("button[type=submit]"));
   try {
-    const found = await getJSON(`/api/find?id=${text}`);
+    const found = await getJSON(`api/find?id=${text}`);
     if (token !== state.pick) return; // something else was picked meanwhile
     selectStand(found.stand_id, undefined, found.source === "scored"); // first, so that the panel is open when the map is fitted
     const [w, s, e, n] = found.bbox;
-    map.fitBounds([[s, w], [n, e]], { maxZoom: 16, padding: [40, 40] });
+    map.fitBounds([[s, w], [n, e]], { maxZoom: 16, paddingTopLeft: [viewInset() + 40, 40], paddingBottomRight: [40, 40] });
   } catch (error) {
     if (token === state.pick) message.textContent = error.status === 404 ? `No stand ${text}.` : "The search did not work.";
   } finally {
@@ -935,10 +938,11 @@ document.getElementById("random-test").addEventListener("click", async (event) =
   document.getElementById("find-message").textContent = "";
   const done = startBusy(event.currentTarget);
   try {
-    const found = await getJSON("/api/scored/random?set=test&min_cells=10");
+    const found = await getJSON("api/scored/random?set=test&min_cells=10");
     if (token !== state.pick) return;
     selectStand(found.stand_id, undefined, true);
-    map.flyTo([found.lat, found.lon], 16, { duration: 1.2 });
+    const centre = map.project([found.lat, found.lon], 16).subtract([viewInset() / 2, 0]); // the stand in the free part of the map
+    map.flyTo(map.unproject(centre, 16), 16, { duration: 1.2 });
   } catch (error) {
     if (token === state.pick) document.getElementById("find-message").textContent = "No random stand.";
   } finally {
@@ -957,6 +961,12 @@ function setViewPanel(open) {
 document.getElementById("view-fold").addEventListener("click", () => setViewPanel(document.body.classList.contains("view-closed")));
 setViewPanel(localStorage.getItem(`${VIEW_KEY}.panel`) !== "closed");
 
+function viewInset() {
+  // how far the View panel reaches into the map from the left: what the map should leave free when it fits something
+  return document.body.classList.contains("view-closed") ? 0 : document.getElementById("view-panel").offsetWidth + 16;
+}
+map.fitBounds([[57.5, 21.7], [59.8, 28.2]], { paddingTopLeft: [viewInset(), 0] }); // Estonia, right of the panel
+
 // the About popover opens under its button
 for (const [popoverId, buttonId] of [["about-popover", "about-button"]]) {
   const popover = document.getElementById(popoverId);
@@ -970,7 +980,9 @@ for (const [popoverId, buttonId] of [["about-popover", "about-button"]]) {
 
 function renderAbout() {
   const facts = state.meta.about;
-  document.getElementById("about-popover").replaceChildren(
+  const link = (href, text) => el("a", { href, target: "_blank", rel: "noopener" }, text);
+  const paragraphs = [
+    el("p", {}, "A university course project (University of Tartu, Machine Learning, 2026): a neural network estimates the tree species of each forest stand from a year of Sentinel-2 images."),
     el("p", {}, `Tested on ${count(facts.test_stands)} forest stands not used in training.`),
     el(
       "p",
@@ -978,8 +990,33 @@ function renderAbout() {
       `Average error ${facts.share_error_pp.toFixed(1)} percentage points: the part of a stand's composition put on the wrong species. `,
       `Main species right for ${facts.dominant_accuracy_percent.toFixed(1)} %.`,
     ),
-    el("p", { class: "muted" }, "Species shares come from the Estonian forest register. Imagery: Sentinel-2, 2025."),
-  );
+    el(
+      "p",
+      { class: "muted" },
+      "The reference shares are the forest register's inventory estimates (2022-2025), not field measurements, so part of the error is the register's own. Imagery: Sentinel-2, 2025.",
+    ),
+    STATIC_SITE ? el("p", { class: "muted" }, "Everything runs in your browser. A model run reads 200-500 MB of satellite data.") : null,
+    el(
+      "p",
+      { class: "muted credits" },
+      "Credits. Forest data: Estonian forest register (Metsaregister), Estonian Environment Agency / Ministry of Climate, ",
+      link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0"),
+      "; species shares and outlines derived from it. Sentinel-2: contains modified Copernicus Sentinel data 2025, read from the Earth Search open data bucket (Element 84). ",
+      "Aerial photo: Estonian Land Board. Base map: OpenStreetMap contributors. Satellite mosaic: ",
+      link("https://cloudless.eox.at", "EOxCloudless 2024"),
+      " by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2024), ",
+      link("https://creativecommons.org/licenses/by-nc-sa/4.0/", "CC BY-NC-SA 4.0"),
+      ".",
+      STATIC_SITE ? [" ", link("licenses.txt", "Code licences"), "."] : null,
+    ),
+  ];
+  document.getElementById("about-popover").replaceChildren(...paragraphs.filter((part) => part));
+}
+
+function setList() {
+  // "test, validation, calibration and young"
+  const words = scoredSets.map((name) => SET_WORDS[name] || name);
+  return words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : words.join("");
 }
 
 function switchRow(key, text, title) {
@@ -1009,8 +1046,9 @@ function renderViewOptions() {
       ),
     ),
   );
-  // with all stands shown, the single set switches have no effect and look so
+  // with all stands shown, the single set switches have no effect and look so; a set this world lacks has none
   const single = (key, text, title) => {
+    if (!scoredSets.includes(key)) return null;
     const row = switchRow(key, text, title);
     if (state.view.all) {
       row.classList.add("off");
@@ -1021,7 +1059,7 @@ function renderViewOptions() {
   document.getElementById("view-options").replaceChildren(
     switchRow("boundaries", "Stand boundaries", "All forest register stands, from close zoom"),
     single("test", "Test stands", "The stands the model was tested on"),
-    switchRow("all", "All stands with results", "Every stand the model has a stored result for: test, validation, calibration, benchmark, comparison squares and young stands"),
+    switchRow("all", "All stands with results", `Every stand the model has a stored result for: ${setList()} stands`),
     el(
       "details",
       { class: "more-sets" },
@@ -1102,7 +1140,7 @@ async function selectAtPoint(lat, lon) {
   const lookup = ++state.lookups; // only a newer lookup takes over the status line
   setStatus("lookup", "Looking for a stand here…", "busy");
   try {
-    const record = await getJSON(`/api/register/stand?lon=${lon.toFixed(6)}&lat=${lat.toFixed(6)}`);
+    const record = await getJSON(`api/register/stand?lon=${lon.toFixed(6)}&lat=${lat.toFixed(6)}`);
     if (lookup === state.lookups) setStatus("lookup", null);
     if (token !== state.pick) return; // a newer click or pick came meanwhile
     selectStand(record.properties.id, record);
@@ -1119,6 +1157,7 @@ function selectStand(id, registerRecord, expectChart) {
   id = Number(id);
   state.pick += 1;
   document.getElementById("find-id").value = String(id);
+  history.replaceState(null, "", `#stand=${id}`); // a link to the stand; reload opens it again
   setPanelOpen(true);
   if (state.selection && state.selection.key === `stand:${id}`) return;
   removeDrawn();
@@ -1145,7 +1184,7 @@ function selectStand(id, registerRecord, expectChart) {
 function loadScoredRecord(selection) {
   selection.scored = undefined;
   selection.scoredFailed = false;
-  getJSON(`/api/scored/${selection.id}`)
+  getJSON(`api/scored/${selection.id}`)
     .then((record) => (selection.scored = record))
     .catch((error) => {
       selection.scored = null;
@@ -1157,7 +1196,7 @@ function loadScoredRecord(selection) {
 function loadRegisterRecord(selection) {
   selection.register = undefined;
   selection.registerFailed = false;
-  getJSON(`/api/register/stand?id=${selection.id}`)
+  getJSON(`api/register/stand?id=${selection.id}`)
     .then((record) => (selection.register = record))
     .catch((error) => {
       selection.register = null;
@@ -1182,6 +1221,7 @@ function selectDrawn(layer) {
   removeDrawn();
   state.pick += 1;
   document.getElementById("find-id").value = "";
+  history.replaceState(null, "", location.pathname + location.search);
   state.drawnLayer = layer;
   state.drawnCount += 1;
   const geometry = wrapLongitudes(layer.toGeoJSON().geometry);
@@ -1245,7 +1285,7 @@ function standPanel(s) {
 
   if (!loading && !record && !register) {
     const failed = s.registerFailed || s.scoredFailed;
-    const text = s.registerFailed ? "The forest register did not answer. " : s.scoredFailed ? "The server did not answer. " : "No stand with this id.";
+    const text = s.registerFailed ? "The forest register did not answer. " : s.scoredFailed ? (STATIC_SITE ? "The stored result did not load. " : "The server did not answer. ") : "No stand with this id.";
     parts.push(el("p", { class: "muted" }, text, failed ? retryButton(s) : null));
     return parts;
   }
@@ -1496,13 +1536,15 @@ function keyFigures(errorPp, confidence, expected, record, peers) {
 
 function runBlock(s, run) {
   if (run && (run.status === "starting" || run.status === "running")) {
-    return el("div", { class: "block run", id: "run-progress", "aria-live": "polite" }, progressContent(run));
+    // the site's runs read hundreds of MB: they can be stopped (the local server has no such endpoint)
+    const stop = STATIC_SITE && run.jobId ? el("button", { type: "button", class: "link", onclick: () => stopRun(s, run) }, "Stop") : null;
+    return el("div", { class: "block run" }, el("div", { id: "run-progress", "aria-live": "polite" }, progressContent(run)), stop);
   }
   if (run && run.status === "done") return null;
   return el(
     "div",
     { class: "block run" },
-    el("button", { type: "button", class: "primary", id: "run-button", title: "Read the satellite data of 2025 now and run the model", onclick: () => startRun(s) }, "Run model"),
+    el("button", { type: "button", class: "primary", id: "run-button", title: STATIC_SITE ? "Reads about 200-500 MB of 2025 satellite data in your browser, then runs the model (20-50 s)" : "Read the satellite data of 2025 now and run the model", onclick: () => startRun(s) }, "Run model"),
     run && run.status === "error" ? el("p", { class: "run-error" }, sentence(`could not run the model: ${run.error}`)) : null,
   );
 }
@@ -1531,9 +1573,10 @@ async function startRun(s) {
   renderPanel();
   const body = s.kind === "drawn" ? { geometry: s.geometry } : { stand_id: s.id };
   try {
-    const answer = await getJSON("/api/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const answer = await getJSON("api/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     run.jobId = answer.job_id;
     run.status = "running";
+    if (isShown(s)) renderPanel(); // now with the Stop link
     poll(s, run);
   } catch (error) {
     run.status = "error";
@@ -1542,10 +1585,18 @@ async function startRun(s) {
   }
 }
 
+function stopRun(s, run) {
+  // the run is dropped at once, the job stops its downloads on its own; Run model is offered again
+  getJSON(`api/jobs/${run.jobId}/stop`, { method: "POST" }).catch(() => {});
+  state.runs.delete(s.key);
+  if (isShown(s)) renderPanel();
+}
+
 async function poll(s, run) {
+  if (state.runs.get(s.key) !== run) return; // stopped
   let job;
   try {
-    job = await getJSON(`/api/jobs/${run.jobId}`);
+    job = await getJSON(`api/jobs/${run.jobId}`);
   } catch (error) {
     run.status = "error";
     run.error = error.message;
@@ -1690,6 +1741,7 @@ function technicalDetails(record, result) {
   if (result) {
     add("Cells used", hint(`${result.cells.used} of ${result.cells.total}`, "20 m cells the model read, of all cells touching the stand"));
     add("Files read", count(result.stats.files_read));
+    if (result.stats.megabytes) add("Downloaded", `${Math.round(result.stats.megabytes)} MB`);
     add("Seconds", String(result.stats.seconds));
     add("From cache", result.stats.from_cache ? "yes" : "no");
   } else if (record) {
@@ -1724,15 +1776,25 @@ async function start() {
   renderLegend();
   setStatus("meta", "Starting…", "busy");
   try {
-    state.meta = await getJSON("/api/meta");
+    state.meta = await getJSON("api/meta");
   } catch (error) {
-    setStatus("meta", "The demo server did not answer. Start it and reload the page.", "error");
+    setStatus("meta", STATIC_SITE ? "The page could not load its data. Reload the page." : "The demo server did not answer. Start it and reload the page.", "error");
     return;
   }
   setStatus("meta", null);
   state.species = state.meta.species;
+  if (state.meta.sets) {
+    // the static site's sets: [{name, ...}] or names
+    scoredSets = state.meta.sets.map((set) => (typeof set === "string" ? set : set.name));
+    renderViewOptions();
+  }
   renderAbout();
   refreshLayers();
+  const linked = location.hash.match(/^#stand=(\d+)$/);
+  if (linked) {
+    document.getElementById("find-id").value = linked[1];
+    document.getElementById("finder").requestSubmit();
+  }
 }
 
 start();

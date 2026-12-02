@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>pipeline.js in a browser</title>
+<!-- serve the repository root locally, e.g. .venv/bin/python -m http.server -b 127.0.0.1 8765, then open
+     http://127.0.0.1:8765/demo/web/test/pipeline.browser.html?case=stand_2174770 -->
+<script src="../vendor/geotiff.js"></script>
+<script src="../vendor/proj4.js"></script>
+</head>
+<body>
+<pre id="out">running...</pre>
+<script type="module">
+import * as pipeline from "../pipeline.js";
+
+const out = document.getElementById("out");
+const say = (text) => { out.textContent += `\n${text}`; };
+const name = new URLSearchParams(location.search).get("case") || "stand_2174770";
+// tasks that block the page for more than 50 ms
+const longTasks = [];
+new PerformanceObserver((list) => longTasks.push(...list.getEntries().map((e) => e.duration))).observe({ type: "longtask" });
+
+async function bin(suffix, Type) {
+  return new Type(await (await fetch(`fixtures/${name}.${suffix}.bin`)).arrayBuffer());
+}
+
+try {
+  const record = await (await fetch(`fixtures/${name}.json`)).json();
+  const x = await bin("x", Float32Array), mask = await bin("mask", Uint8Array);
+  const parts = record.polygon.type === "Polygon" ? [record.polygon.coordinates] : record.polygon.coordinates;
+  let last = "";
+  const prepared = await pipeline.prepare({
+    polygon: parts, crs: record.crs, trainingSceneList: record.training_scene_list,
+    scenesFile: "../../../data/final_ensemble/scenes_2025.json",
+    onProgress: ({ stage, done, total }) => { if (stage !== last) say(`${stage} 0/${total}`); last = stage; out.dataset.progress = `${stage} ${done}/${total}`; },
+  });
+  const ours = new Uint32Array(prepared.x.buffer), theirs = new Uint32Array(x.buffer);
+  const xSame = ours.length === theirs.length && ours.every((v, i) => v === theirs[i]);
+  const maskSame = prepared.mask.length === mask.length && prepared.mask.every((v, i) => v === mask[i]);
+  const scenesSame = JSON.stringify(prepared.scenes.map((s) => s.sceneId)) === JSON.stringify(record.scenes.map((s) => s.scene_id));
+  say(`${name}: tile ${prepared.tile}, scenes same ${scenesSame}, x same ${xSame}, mask same ${maskSame}, stats ${JSON.stringify(prepared.stats)}, ` +
+    `long tasks ${longTasks.length} (longest ${Math.round(Math.max(0, ...longTasks))} ms)`);
+  out.dataset.result = xSame && maskSame && scenesSame ? "ok" : "FAIL";
+} catch (error) {
+  say(`error: ${error.message}`);
+  out.dataset.result = "error";
+}
+</script>
+</body>
+</html>
