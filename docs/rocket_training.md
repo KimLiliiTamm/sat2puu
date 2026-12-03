@@ -5,9 +5,9 @@
 **Status:**
 - **Loader and checkpoint acceptance passed** on the final release (`national_release_vB6GKJlB`, manifest SHA-256 `54e67a6f202e8360322f414cc1fccb2e3c4a9fb0b47bad0ed005c4c559f29fab`). Mia verified the release.
 - Training on the A100 is bit-for-bit reproducible, and a mid-epoch cancel followed by `--resume` continues exactly.
-- **The comparison runs are done and the final run is ready to launch** (1 December, Osvald): [The final run](#the-final-run). Results, choices and reasons are in the [experiment log](experiments.md).
+- **The final run is done** (2 December, Henri; members job 4206123, evaluation job 4206124): [final results](results.md). How it was launched: [The final run](#the-final-run). The comparison runs behind the recipe, with choices and reasons, are in the [experiment log](experiments.md).
 - Since commit `9c10db88` the trainer reads a training cache and keeps the data on the GPU; see [Data path since the first run](#data-path-since-the-first-run). The measurements further down describe the first version.
-- **Calibration and test stay reserved.**
+- **Calibration and test have been read once, by the final run.** No further choice may be made on them.
 
 ## What was built
 
@@ -171,7 +171,7 @@ Anyone in the project group can follow a running job without any setup:
 
 ## The final run
 
-One command trains the final ensemble and evaluates it. What the evaluation measures, and what has to be decided before it runs, is in [final evaluation](final_evaluation.md); the settings are in [`rocket/jobs/ensemble_settings.sh`](../rocket/jobs/ensemble_settings.sh): four members of width 384 with one extra hidden layer per stage, compact inputs and cell coverage, each stopping eight epochs after the best epoch of its averaged weights. The members leave 8,494 listed fit stands out of training; those are part of the test set.
+It ran on 2 December 2026; the numbers are in [final results](results.md). One command trains the final ensemble and evaluates it. What the evaluation measures, and what has to be decided before it runs, is in [final evaluation](final_evaluation.md); the settings are in [`rocket/jobs/ensemble_settings.sh`](../rocket/jobs/ensemble_settings.sh): four members of width 384 with one extra hidden layer per stage, compact inputs and cell coverage, each stopping eight epochs after the best epoch of its averaged weights. The members leave 8,494 listed fit stands out of training; those are part of the test set.
 
 From your code folder on Rocket, with the code at the current `main` and the environment set up as above:
 

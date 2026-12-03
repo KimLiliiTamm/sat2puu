@@ -2,7 +2,7 @@
 
 What has been run on the national release, what came out, and which choices follow from it with their reasons. Newest state first; update it after each batch of runs. The design itself is in [national training decisions](national_training.md), the setup and commands in [Training on Rocket](rocket_training.md).
 
-All numbers are on the 38,335 eligible **validation** stands of `national_release_vB6GKJlB`. The reserved calibration and test stands have not been read by any run or analysis. "Share error" is half the summed absolute difference between predicted and registry shares (half-L1), in percentage points, averaged over stands. Predicting the fit-set average composition for every stand gives 56.9 pp.
+All numbers are on the 38,335 eligible **validation** stands of `national_release_vB6GKJlB`. The reserved calibration and test stands have not been read by any run or analysis on this page; the final run of 2 December read them once, and its numbers are in [final results](results.md). "Share error" is half the summed absolute difference between predicted and registry shares (half-L1), in percentage points, averaged over stands. Predicting the fit-set average composition for every stand gives 56.9 pp.
 
 ## State on 1 December 2026, late evening
 
@@ -245,7 +245,7 @@ A per-stand confidence is also feasible: an expected-error estimate from the mod
 
 ## Open decisions and next steps
 
-1. The final run is one command and is ready: four members of width 384 with one extra hidden layer per stage, then the evaluation ([Training on Rocket, the final run](rocket_training.md#the-final-run)). What it measures and how the numbers are to be read is fixed in [final evaluation](final_evaluation.md), written before any reserved stand was read.
+1. The final run was done on 2 December: [final results](results.md). It is one command: four members of width 384 with one extra hidden layer per stage, then the evaluation ([Training on Rocket, the final run](rocket_training.md#the-final-run)). What it measures and how the numbers are to be read is fixed in [final evaluation](final_evaluation.md), written before any reserved stand was read.
 2. Ensemble size four was chosen by Osvald: eight would be about 0.07 pp better in the size study. Members can be added later without retraining the first ones.
 3. The correction's primary penalty is 1 (Osvald, 1 December); the table in [final evaluation](final_evaluation.md) shows what each value costs. Penalties 0, 0.5 and 2 are reported next to it.
 

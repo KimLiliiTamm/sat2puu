@@ -2,6 +2,8 @@
 
 Written on 1 December 2026, before any calibration, test, held-out or protected stand has been scored by any model of the final recipe. The run itself is one command, `bash rocket/jobs/final_run.sh` ([Training on Rocket](rocket_training.md#the-final-run)); this page says what it does and how its numbers are to be read. The choices behind the model are in the [experiment log](experiments.md).
 
+The run took place on 2 December 2026; what came out is in [final results](results.md). The rest of this page is as it stood before the run.
+
 ## What runs, in this order
 
 1. Four members are trained: width 384, one extra hidden layer per stage, compact inputs, cell coverage, seeds 42, 137, 271 and 314 (`rocket/jobs/ensemble_settings.sh`). Their shares are averaged. They do not train on the 8,494 fit stands that were moved to the test (see "The test stands").

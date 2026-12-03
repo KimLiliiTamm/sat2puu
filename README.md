@@ -39,7 +39,7 @@ Its Ridge/RF fits are teaching baselines, not a replacement for the existing NN.
 - `metsaregister_check/`: [checks of the forest register WFS](metsaregister_check/README.md).
 - `figures/`: [charts of the final model](figures/README.md) for slides: 36 pictures (PNG and SVG) in `figures/out/`, a gallery in `figures/index.html`, one script per chart.
 - `demo/`: [map demo of the final model](demo/README.md): a local web app with the register's stands, the test results, a live model run on any stand or drawn area, and a viewer for the satellite data. The same demo runs online at https://sat2puu.osvald.nigola.net ([how it is built](demo/web/README.md)).
-- `docs/`: [data](docs/data.md), [model](docs/model.md), [architecture choice](docs/architecture_choice.md), [SR2 comparison with Liis's recipe](docs/benchmark.md), [research findings](docs/research.md), [training on Rocket: setup, checks and results](docs/rocket_training.md), [experiment log](docs/experiments.md).
+- `docs/`: [final results](docs/results.md), [data](docs/data.md), [model](docs/model.md), [architecture choice](docs/architecture_choice.md), [SR2 comparison with Liis's recipe](docs/benchmark.md), [research findings](docs/research.md), [training on Rocket: setup, checks and results](docs/rocket_training.md), [experiment log](docs/experiments.md), [final evaluation: the protocol](docs/final_evaluation.md).
 
 The **26.6 MB data ZIP is a Release asset**, outside Git history. It contains 1,400 known
 seen development stands, 1,624 year views and small native examples. Models, partner
@@ -58,5 +58,5 @@ Git branch remain in the original local working tree, not this clean team histor
 
 The [national training decisions](docs/national_training.md) and [Rocket dataset guide](rocket/README.md)
 describe how to prepare and verify the national dataset on shared GPFS before training.
-On 24 November 2026 the raw cell values of all chosen 2025 scenes are on Rocket. The
-roster, the packed training release and the training job come next.
+The final run was on 2 December 2026: 14.52 pp share error on 46,828 test stands,
+against 19.93 pp for our best XGBoost ([final results](docs/results.md)).
