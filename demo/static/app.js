@@ -588,8 +588,11 @@ function refreshLayers() {
   renderLegend();
 }
 
+const SPIN_MS = 800; // one turn of the spinner, as in style.css
 function spinner() {
-  return el("span", { class: "spinner", "aria-hidden": "true" });
+  // the turn follows the page's clock, not the moment the element was made: when the panel is rebuilt
+  // while something still loads, the new spinner carries on at the angle of the one it replaces
+  return el("span", { class: "spinner", "aria-hidden": "true", style: `animation-delay:-${Math.round(performance.now() % SPIN_MS)}ms` });
 }
 
 function setStatus(layer, text, kind = "") {
@@ -1549,7 +1552,8 @@ function runBlock(s, run) {
   );
 }
 
-function progressContent(run) {
+function progressNow(run) {
+  // the words of the run's stage and how far it is (null: no count to show)
   const p = run.progress;
   let text = "starting";
   let fraction = null;
@@ -1560,11 +1564,28 @@ function progressContent(run) {
       fraction = p.done / p.total;
     }
   }
+  return { text: sentence(text).replace(/\.$/, "…"), width: fraction === null ? "" : `${(100 * fraction).toFixed(1)}%` };
+}
+
+function progressContent(run) {
   // the spinner shows activity at once, also while the bar still stands at zero
+  const { text, width } = progressNow(run);
+  const fill = el("span");
+  fill.style.width = width;
   return [
-    el("p", { class: "progress-text" }, spinner(), sentence(text).replace(/\.$/, "…")),
-    el("div", { class: `progress-bar${fraction === null ? " indeterminate" : ""}` }, el("span", { style: fraction === null ? "" : `width:${(100 * fraction).toFixed(1)}%` })),
+    el("p", { class: "progress-text" }, spinner(), el("span", { class: "progress-words" }, text)),
+    el("div", { class: `progress-bar${width ? "" : " indeterminate"}` }, fill),
   ];
+}
+
+function updateProgress(box, run) {
+  // changes the words and the bar where they stand. new elements at every poll would start the spinner's
+  // turn and the bar's slide from the beginning each time, before either gets round
+  const { text, width } = progressNow(run);
+  box.querySelector(".progress-words").textContent = text;
+  const bar = box.querySelector(".progress-bar");
+  bar.classList.toggle("indeterminate", !width);
+  bar.firstElementChild.style.width = width;
 }
 
 async function startRun(s) {
@@ -1606,7 +1627,7 @@ async function poll(s, run) {
   run.progress = job.progress;
   if (job.status === "running") {
     const box = isShown(s) ? document.getElementById("run-progress") : null;
-    if (box) box.replaceChildren(...progressContent(run));
+    if (box) updateProgress(box, run);
     setTimeout(() => poll(s, run), POLL_MS);
     return;
   }

@@ -71,7 +71,7 @@ input:not([type]) {
   font-size: 12px; line-height: 1.4; font-weight: 400; overflow-wrap: break-word; pointer-events: none;
 }
 
-/* the one loading sign: a small ring that turns, in the colour of the text around it */
+/* the one loading sign: a small ring that turns, in the colour of the text around it (0.8s is SPIN_MS in app.js) */
 .spinner {
   display: inline-block; flex: none; width: 0.9em; height: 0.9em; vertical-align: -0.12em;
   border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%;
