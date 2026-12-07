@@ -1,4 +1,5 @@
-"""Deck version of ../fig_confidence_curves.py: the error of the high, medium and low confidence test stands as three density curves."""
+"""Deck version of ../fig_confidence_curves.py: the error of the high, medium and low confidence test stands as three density curves,
+each with its share of the stands and its median error."""
 import numpy as np
 from scipy.ndimage import gaussian_filter1d
 
@@ -14,14 +15,16 @@ level = s.confidence_level(df["expected_error_pp"].to_numpy())
 step = 0.1
 edges = np.arange(0, 100 + step / 2, step)
 centres = edges[:-1] + step / 2
-curves = {}
+curves, share, median = {}, {}, {}
 for name in s.CONFIDENCE_LEVELS:
     values = error[level == name]
     q25, q75 = np.percentile(values, [25, 75])
     counts, _ = np.histogram(values, bins=edges)
     density = gaussian_filter1d(counts.astype(float), (q75 - q25) / 4 / step, mode="reflect")
     curves[name] = density / (density.sum() * step)
-    print(name, len(values), "mean", round(values.mean(), 2))
+    share[name] = 100 * len(values) / len(error)
+    median[name] = np.median(values)
+    print(name, len(values), f"{share[name]:.1f} %", "median", round(median[name], 2), "mean", round(values.mean(), 2))
 
 fig, ax = d.figure()
 peak = max(c.max() for c in curves.values())
@@ -33,10 +36,18 @@ for i, name in enumerate(reversed(s.CONFIDENCE_LEVELS)):
     ax.plot(centres, curves[name], color=d.PANEL, linewidth=6, zorder=3 + i)
     ax.plot(centres, curves[name], color=d.CONFIDENCE_COLORS[name], linewidth=2.8, zorder=3 + i)
 
-# each curve named where it stands alone: high and medium on their right flank, low on its long tail
-for name, x, dx, ha in (("high", 3.5, 10, "left"), ("medium", 13, 6, "left"), ("low", 36, 0, "center")):
+# the median of each level: a line in its colour from the axis up to its curve
+for name in s.CONFIDENCE_LEVELS:
+    top = np.interp(median[name], centres, curves[name])
+    ax.plot([median[name], median[name]], [0, top], color=d.CONFIDENCE_COLORS[name], linewidth=1.6, zorder=2.5)
+
+# each curve named where it stands alone, with its share of the test stands and its median under the name:
+# high and medium on their right flank, low on its long tail
+for name, x, dx in (("high", 3.5, 10), ("medium", 13, 6), ("low", 32, 6)):
     y = np.interp(x, centres, curves[name])
-    s.direct_label(ax, x, y, s.CONFIDENCE_NAMES[name], dx=dx, dy=8, ha=ha, va="bottom", size=d.TEXT_SIZE + 3, color=d.TEXT)
+    numbers = f"{share[name]:.0f}% of stands, median {s.pp(median[name])}"   # "75%" without a space, as the deck writes it
+    s.direct_label(ax, x, y, s.CONFIDENCE_NAMES[name], dx=dx, dy=29, va="bottom", size=d.TEXT_SIZE + 3, color=d.TEXT)
+    s.direct_label(ax, x, y, numbers, dx=dx, dy=8, va="bottom", size=d.TEXT_SIZE, color=d.TEXT_2)
 
 ax.set_xlim(0, 60)
 ax.set_ylim(0, peak * 1.04)
