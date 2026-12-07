@@ -16,6 +16,10 @@ It runs every `fig_*.py` (about 35 s on the Mac), then `contact_sheets.py` and `
 
 Sources: "store" is `data/final_ensemble/store.sqlite` (scored stands, read with `style.load_scored`), "metrics" is `data/final_ensemble/final_metrics.json`. Both come with the demo's data bundle (`python -m demo.setup_data --download`). The small inputs that are not in that bundle (the four networks' training logs, two experiment result files, the 17-stand year test, a simplified county outline) are in `figures/data/`. The map pictures' SVG files are megabytes of small squares and stay out of Git; their PNGs are the ones to use.
 
+## Dark versions for the slide deck
+
+`deck/` holds four charts redrawn in the look of the team's final presentation (its dark greens, a serif face, and the names of its results slide: "Final model", "Our XGBoost model", "composition error"): `error_by_species_count`, `error_by_stage_and_label_age`, `confidence_curves` and `progress_steps`. Each picture in `deck/out/` is a whole 16:9 slide (1920 x 1080 px) with a transparent background: place it over the full slide and the deck's frame and panel show through. Rebuild one with `.venv/bin/python figures/deck/fig_<name>.py`; the colours and the box the plot fills are in `deck/deck_style.py`. `build_all.sh` does not run these, and a further chart needs its own script there.
+
 ## Show these first
 
 1. `models_headline`: the result in one picture.
