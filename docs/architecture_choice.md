@@ -1,5 +1,9 @@
 # Selected course architecture: mean48
 
+October and November 2026: why the mean-pooling network was chosen over the
+alternatives tried then. The final model is this design at width 384 with one
+more layer per stage ([the model](model.md)).
+
 **14 November ensemble clarification:** the one-component experiments are the
 development and matched-comparison stage. The final ensemble remains the goal.
 15 county folds × 2 seeds = 30 members is a prospective construction, not an
@@ -77,10 +81,9 @@ at most 49 sampled 20 m cells (the national design has since raised this to 128)
 and native 10/20 m optical18 representation. Denser annual
 dates are a bounded data study with the same network. Changed inputs require a new
 scaler and calibration. About 100k suitable stands is a scale target, not a proven
-optimum or a condition for completing the course project. The direct comparison
-against Liis’s supplied models is complete; on the shared 678 supported stands
-our composition half-L1 is 23.09 pp versus 38.19 pp for her XGBoost and 42.11 pp
-for her Random Forest. On 13 November the promised new large RF/XGBoost refits were
+optimum or a condition for completing the course project. The comparison with
+Liis’s recipe retrained on our own Sentinel-2 extraction is on the
+[benchmark page](benchmark.md). On 13 November the promised new large RF/XGBoost refits were
 removed from the scope. Next work focuses on NN scale-up,
 calibration and evaluation; the existing benchmark does not identify an isolated
 architecture effect or establish a future national score.

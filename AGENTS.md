@@ -12,8 +12,9 @@ Keep code and names simple, and explain each data/model choice in the notebook.
 
 ## Scientific boundaries
 
-The current product remains the preserved 26-component mean48 model. The notebook
-Ridge/RF exercise is a seen-development teaching example, not a new benchmark.
+The final model is the four-network ensemble of 2 December 2026
+([final results](docs/results.md)); the earlier 26-component mean48 model stays
+preserved. The notebook Ridge/RF exercise is a seen-development teaching example, not a new benchmark.
 Registry shares are stand-level coefficients, not pixel truth or confidence.
 Composition and main-species probabilities are different outputs; calibration is separate.
 

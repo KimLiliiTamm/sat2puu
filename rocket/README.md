@@ -1,5 +1,7 @@
 # Preparing the national dataset on Rocket
 
+Written in November 2026 as the guide for preparing the dataset. The release that came out of it and the training on it are in [Training on Rocket](../docs/rocket_training.md).
+
 The first deliverable is a versioned dataset that independent model runs can read from shared storage. The CPU-only [package tool](dataset.py) seals a private roster and its artifacts, then rechecks the package at its destination. It can be run on a workstation with the same Python standard library. The raw cell values of all chosen scenes are already on Rocket. Packing them into per-stand tensors, CUDA training and restart are the next steps.
 
 ## Start with the project data

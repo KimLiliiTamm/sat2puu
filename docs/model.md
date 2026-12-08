@@ -1,4 +1,14 @@
-# Models: what is implemented and what is proposed?
+# Models
+
+## The final model
+
+<img src="../figures/out/model_diagram.png" width="760" alt="One network as boxes with layer sizes">
+
+One network reads one stand at a time: up to 128 cells of 20 m, each seen on up to 48 dates of 2025. An observation is 19 values: 10 bands, 4 spreads of the 10 m pixels and 5 date features. Three fully connected layers of width 384 read every observation, and their outputs are averaged over the dates of a cell. Two layers read every cell, with the share of the cell that lies inside the polygon as one more input. The cells are pooled by mean and spread and, together with three stand-level numbers, read by two more layers. Three heads give the seven shares, the main species and pure or mixed. The network has 1,049,488 parameters and uses GELU. The class is [OpticalCompositionModel](../sat2puu/model.py) at width 384 with one extra layer per stage. The loss is on the shares (cross-entropy + Brier + 0.25 Huber), plus 0.25 main species and 0.1 pure or mixed.
+
+Four such networks (seeds 42, 137, 271 and 314) are averaged. A threshold per species and one power, fitted on the calibration stands, then give the final shares. How the width, depth and inputs were chosen is in the [experiment log](experiments.md), what the model scores in [final results](results.md).
+
+The rest of this page is from November 2026, before the national runs. It describes the notebook's teaching baseline and the earlier mean48 network: the same design at width 48, without the extra layers.
 
 ## Teaching baseline
 

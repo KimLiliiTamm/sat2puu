@@ -1,5 +1,7 @@
 # National dataset and training decisions
 
+The design as written in November 2026. What was then run and decided is in the [experiment log](experiments.md), the split and the final run in [final evaluation](final_evaluation.md) and [final results](results.md).
+
 17 November 2026. The first deliverable on Rocket is a versioned registry and optical dataset shared by every model. The working scale is 400–500k stands. Use the team's existing county tables, native cell plans and scene-quality files on GPFS as the starting point. Count the stands that actually pass source, geometry and optical checks when publishing a dataset version. The packaging instructions are in the [Rocket guide](../rocket/README.md).
 
 ## Status on 24 November 2026
@@ -41,10 +43,9 @@ The Rocket county tables omit development stage. Matching their 481,050 stands w
 |---|---:|---:|---|
 | Single 30k NN, 1,696 SR2 stands | 29.69 pp on 294 | 19.38 pp on 1,380 | Equal-stand mean composition half-L1 |
 | Same NN and cohort | 72.45% | 81.38% | Largest predicted share versus official dominant species |
-| Old ensemble, 614 paired EXP038 pure stands | 82/89 correct | 447/462 correct | Dedicated dominant head |
-| Supplied EXP038, same 614 stands | 76/89 correct | 416/462 correct | Liis's dedicated classifier |
+| Old ensemble, 614 pure stands of the October comparison | 82/89 correct | 447/462 correct | Dedicated dominant head |
 
-The first two rows include another 22 held stands with unmatched stage in the overall results. The latter two include 59 S stands and four A stands. On S alone the correct counts were 27/59 for the NN and 36/59 for EXP038. These historical pure cohorts use EXP038's own eligibility rules. The region, stage, target mixtures and sample sizes affect comparisons.
+The first two rows include another 22 held stands with unmatched stage in the overall results. The last row includes 59 S stands and four A stands; on S alone the NN had 27/59 correct. This historical pure cohort uses the eligibility rules of the thesis's EXP038. The region, stage, target mixtures and sample sizes affect comparisons.
 
 With N left out of training, the later-stage result is primary and an N result is a separate number from outside the training domain. For a registry-composition product, report overall error and separate N and later-stage errors. For a product evaluating standing-volume shares specifically, make the later-stage result primary. To test whether including N changes predictions for older stands, train two otherwise matched models on the same later-stage training data, adding the N training rows to one fit, and evaluate both on the same reserved validation groups. Deleting N from an existing score only changes the denominator.
 

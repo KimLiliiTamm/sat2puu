@@ -1,5 +1,8 @@
 # Research notes
 
+October and November 2026, before the national runs. What was learned on the national
+data is in the [experiment log](experiments.md) and [final results](results.md).
+
 This is the short team-facing summary. Full protocols, source snapshots, failed runs,
 exact commands and detailed diaries remain in the original local research archive.
 No historical run dumps or fitted models are uploaded to this repository.
